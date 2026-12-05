@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:voosu/core/di/service_locator.dart';
+import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/presentation/screens/settings/settings_cubit.dart';
 import 'package:voosu/presentation/widgets/app_scaffold.dart';
 
@@ -27,6 +28,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return BlocProvider(
       create: (_) => getIt<SettingsCubit>()..load(),
       child: BlocConsumer<SettingsCubit, SettingsState>(
@@ -42,8 +44,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           }
           if (state.savedKind != SettingsSaveKind.none && mounted) {
             final text = switch (state.savedKind) {
-              SettingsSaveKind.name => 'Имя и фамилия сохранены',
-              SettingsSaveKind.username => 'Имя пользователя сохранено',
+              SettingsSaveKind.name => l10n.nameSaved,
+              SettingsSaveKind.username => l10n.usernameSaved,
               SettingsSaveKind.none => '',
             };
             ScaffoldMessenger.of(context)
@@ -53,7 +55,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         builder: (context, state) {
           final busy = state.savingName || state.savingUsername;
           return AppScaffold(
-            title: 'Настройки',
+            title: l10n.settings,
             body: state.loading
                 ? const Center(child: CircularProgressIndicator())
                 : ListView(
@@ -66,19 +68,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             TextButton(
                               onPressed: () =>
                                   context.read<SettingsCubit>().load(),
-                              child: const Text('Повторить'),
+                              child: Text(l10n.retry),
                             ),
                           ],
                         ),
                         const SizedBox(height: 12),
                       ],
                       Text(
-                        'Имя и фамилия',
+                        l10n.nameAndSurname,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Как вас видят в чатах и поиске',
+                        l10n.nameVisibilityHint,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
@@ -90,8 +92,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         textInputAction: TextInputAction.next,
                         textCapitalization: TextCapitalization.words,
                         maxLength: 64,
-                        decoration: const InputDecoration(
-                          labelText: 'Имя',
+                        decoration: InputDecoration(
+                          labelText: l10n.firstName,
                           counterText: '',
                         ),
                       ),
@@ -102,8 +104,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         textInputAction: TextInputAction.done,
                         textCapitalization: TextCapitalization.words,
                         maxLength: 64,
-                        decoration: const InputDecoration(
-                          labelText: 'Фамилия',
+                        decoration: InputDecoration(
+                          labelText: l10n.lastName,
                           counterText: '',
                         ),
                         onSubmitted: (_) => _saveName(context),
@@ -119,16 +121,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Text('Сохранить имя'),
+                            : Text(l10n.saveName),
                       ),
                       const SizedBox(height: 32),
                       Text(
-                        'Имя пользователя',
+                        l10n.usernameSection,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Уникальный логин для поиска: латиница, цифры и _',
+                        l10n.usernameRulesHint,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
@@ -146,9 +148,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                           _LowerCaseTextFormatter(),
                         ],
-                        decoration: const InputDecoration(
-                          labelText: 'Username',
-                          hintText: 'Как вас называть',
+                        decoration: InputDecoration(
+                          labelText: l10n.username,
+                          hintText: l10n.usernameFieldHint,
                           prefixText: '@',
                           counterText: '',
                         ),
@@ -177,7 +179,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Text('Сохранить username'),
+                            : Text(l10n.saveUsername),
                       ),
                     ],
                   ),

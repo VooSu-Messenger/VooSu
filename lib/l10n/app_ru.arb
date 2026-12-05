@@ -1,0 +1,52 @@
+{
+  "@@locale": "ru",
+  "appTitle": "VooSu",
+  "loginOrCreateAccount": "Войти или создать аккаунт",
+  "email": "Email",
+  "signIn": "Войти",
+  "codeSentTo": "Код отправлен на {email}",
+  "@codeSentTo": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "code": "Код",
+  "codeHint": "6 цифр",
+  "cancel": "Отмена",
+  "resendIn": "Повтор через {seconds} с",
+  "@resendIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "resendAgain": "Отправить снова",
+  "chats": "Чаты",
+  "search": "Поиск",
+  "settings": "Настройки",
+  "logout": "Выйти",
+  "retry": "Повторить",
+  "ok": "OK",
+  "noChats": "Нет чатов.\nНайдите пользователя через поиск",
+  "searchHint": "Имя или @username",
+  "enterQuery": "Введите запрос",
+  "nothingFound": "Ничего не найдено",
+  "nameAndSurname": "Имя и фамилия",
+  "nameVisibilityHint": "Как вас видят в чатах и поиске",
+  "firstName": "Имя",
+  "lastName": "Фамилия",
+  "saveName": "Сохранить имя",
+  "usernameSection": "Имя пользователя",
+  "usernameRulesHint": "Уникальный логин для поиска: латиница, цифры и _",
+  "username": "Username",
+  "usernameFieldHint": "Как вас называть",
+  "saveUsername": "Сохранить username",
+  "nameSaved": "Имя и фамилия сохранены",
+  "usernameSaved": "Имя пользователя сохранено",
+  "noMessages": "Нет сообщений",
+  "loadEarlier": "Загрузить раньше",
+  "messageHint": "Сообщение"
+}

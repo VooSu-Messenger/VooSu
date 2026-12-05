@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/core/theme/app_theme.dart';
 import 'package:voosu/presentation/screens/login/auth_cubit.dart';
 import 'package:voosu/presentation/screens/login/login_widgets.dart';
@@ -36,6 +37,7 @@ class _LoginEmailScreenState extends State<LoginEmailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: BlocConsumer<AuthCubit, AuthState>(
@@ -58,14 +60,14 @@ class _LoginEmailScreenState extends State<LoginEmailScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'VooSu',
+                  l10n.appTitle,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.displaySmall
                       ?.copyWith(color: AppColors.text, height: 1.05),
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Войти или создать аккаунт',
+                  l10n.loginOrCreateAccount,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyLarge
                       ?.copyWith(color: AppColors.textSecondary, height: 1.35),
@@ -80,7 +82,7 @@ class _LoginEmailScreenState extends State<LoginEmailScreen> {
                   style: const TextStyle(color: AppColors.text),
                   cursorColor: AppColors.accent,
                   textInputAction: TextInputAction.done,
-                  decoration: const InputDecoration(labelText: 'Email'),
+                  decoration: InputDecoration(labelText: l10n.email),
                   onSubmitted: (_) => _submit(context),
                 ),
                 if (state.error != null) ...[
@@ -104,7 +106,7 @@ class _LoginEmailScreenState extends State<LoginEmailScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text('Войти'),
+                      : Text(l10n.signIn),
                 ),
               ],
             ),

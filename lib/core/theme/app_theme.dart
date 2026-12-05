@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 abstract final class AppColors {
   static const bg = Color(0xFF0E1621);
@@ -14,6 +13,10 @@ abstract final class AppColors {
   static const divider = Color(0xFF1C2733);
   static const error = Color(0xFFE53935);
   static const online = Color(0xFF4DCD5E);
+}
+
+abstract final class AppFonts {
+  static const family = 'Inter';
 }
 
 abstract final class AppTheme {
@@ -31,41 +34,53 @@ abstract final class AppTheme {
       outline: AppColors.divider,
     );
 
-    final display = GoogleFonts.soraTextTheme(ThemeData.dark().textTheme)
-        .apply(bodyColor: AppColors.text, displayColor: AppColors.text);
-    final body = GoogleFonts.dmSansTextTheme(ThemeData.dark().textTheme)
-        .apply(bodyColor: AppColors.text, displayColor: AppColors.text);
+    final base = ThemeData.dark().textTheme.apply(
+      fontFamily: AppFonts.family,
+      bodyColor: AppColors.text,
+      displayColor: AppColors.text,
+    );
+
+    TextStyle weight(
+      TextStyle? style, {
+      FontWeight fontWeight = FontWeight.w600,
+      double? letterSpacing,
+    }) {
+      return (style ?? const TextStyle()).copyWith(
+        fontFamily: AppFonts.family,
+        fontWeight: fontWeight,
+        letterSpacing: letterSpacing,
+        color: AppColors.text,
+      );
+    }
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: scheme,
+      fontFamily: AppFonts.family,
       scaffoldBackgroundColor: AppColors.bg,
       canvasColor: AppColors.bg,
       dividerColor: AppColors.divider,
-      textTheme: body.copyWith(
-        displayLarge: display.displayLarge?.copyWith(
+      textTheme: base.copyWith(
+        displayLarge: weight(
+          base.displayLarge,
           fontWeight: FontWeight.w700,
           letterSpacing: -1.5,
         ),
-        displayMedium: display.displayMedium?.copyWith(
+        displayMedium: weight(
+          base.displayMedium,
           fontWeight: FontWeight.w700,
           letterSpacing: -1,
         ),
-        displaySmall: display.displaySmall?.copyWith(
-          fontWeight: FontWeight.w700,
-        ),
-        headlineLarge: display.headlineLarge?.copyWith(
+        displaySmall: weight(base.displaySmall, fontWeight: FontWeight.w700),
+        headlineLarge: weight(
+          base.headlineLarge,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.8,
         ),
-        headlineMedium: display.headlineMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-        ),
-        headlineSmall: display.headlineSmall?.copyWith(
-          fontWeight: FontWeight.w600,
-        ),
-        titleLarge: display.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+        headlineMedium: weight(base.headlineMedium),
+        headlineSmall: weight(base.headlineSmall),
+        titleLarge: weight(base.titleLarge),
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.surface,
@@ -74,10 +89,7 @@ abstract final class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         systemOverlayStyle: SystemUiOverlayStyle.light,
-        titleTextStyle: display.titleLarge?.copyWith(
-          color: AppColors.text,
-          fontWeight: FontWeight.w600,
-        ),
+        titleTextStyle: weight(base.titleLarge).copyWith(color: AppColors.text),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -111,7 +123,8 @@ abstract final class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          textStyle: GoogleFonts.dmSans(
+          textStyle: const TextStyle(
+            fontFamily: AppFonts.family,
             fontWeight: FontWeight.w600,
             fontSize: 16,
           ),
@@ -120,7 +133,10 @@ abstract final class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.accent,
-          textStyle: GoogleFonts.dmSans(fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(
+            fontFamily: AppFonts.family,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(

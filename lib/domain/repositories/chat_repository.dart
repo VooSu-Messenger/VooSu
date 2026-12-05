@@ -6,8 +6,6 @@ abstract class ChatRepository {
 
   Stream<List<Chat>> watchChatList();
 
-  Future<Chat> createGroupChat();
-
   Future<void> openChat(String topicId);
 
   Stream<List<ChatMessage>> watchMessages(String topicId);

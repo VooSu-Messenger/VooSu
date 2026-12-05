@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:voosu/core/di/service_locator.dart';
+import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/presentation/screens/search/search_cubit.dart';
 import 'package:voosu/presentation/widgets/app_scaffold.dart';
 
@@ -23,12 +24,13 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return BlocProvider(
       create: (_) => getIt<SearchCubit>(),
       child: Builder(
         builder: (context) {
           return AppScaffold(
-            title: 'Поиск',
+            title: l10n.search,
             body: Column(
               children: [
                 Padding(
@@ -36,10 +38,10 @@ class _SearchScreenState extends State<SearchScreen> {
                   child: TextField(
                     controller: _controller,
                     autofocus: true,
-                    decoration: const InputDecoration(
-                      hintText: 'Имя, @username или группа',
-                      prefixIcon: Icon(Icons.search),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      hintText: l10n.searchHint,
+                      prefixIcon: const Icon(Icons.search),
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                     onChanged: (value) =>
@@ -64,10 +66,10 @@ class _SearchScreenState extends State<SearchScreen> {
                         );
                       }
                       if (state.query.trim().isEmpty) {
-                        return const Center(child: Text('Введите запрос'));
+                        return Center(child: Text(l10n.enterQuery));
                       }
                       if (state.results.isEmpty) {
-                        return const Center(child: Text('Ничего не найдено'));
+                        return Center(child: Text(l10n.nothingFound));
                       }
                       return ListView.separated(
                         itemCount: state.results.length,
@@ -76,9 +78,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         itemBuilder: (context, index) {
                           final hit = state.results[index];
                           return ListTile(
-                            leading: Icon(
-                              hit.isUser ? Icons.person : Icons.group,
-                            ),
+                            leading: const Icon(Icons.person),
                             title: Text(hit.title),
                             subtitle: Text(hit.topicId),
                             onTap: () => context.push(

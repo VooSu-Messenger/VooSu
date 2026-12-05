@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:voosu/core/di/service_locator.dart';
+import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/presentation/screens/chat/chat_cubit.dart';
 import 'package:voosu/presentation/widgets/app_scaffold.dart';
 
@@ -32,6 +33,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return BlocProvider(
       create: (_) => getIt<ChatCubit>(param1: widget.topicId)..start(),
       child: AppScaffold(
@@ -56,7 +58,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             FilledButton(
                               onPressed: () =>
                                   context.read<ChatCubit>().start(),
-                              child: const Text('Повторить'),
+                              child: Text(l10n.retry),
                             ),
                           ],
                         ),
@@ -64,7 +66,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     );
                   }
                   if (state.messages.isEmpty) {
-                    return const Center(child: Text('Нет сообщений'));
+                    return Center(child: Text(l10n.noMessages));
                   }
                   return NotificationListener<ScrollNotification>(
                     onNotification: (notification) {
@@ -96,7 +98,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                       onPressed: () => context
                                           .read<ChatCubit>()
                                           .loadEarlier(),
-                                      child: const Text('Загрузить раньше'),
+                                      child: Text(l10n.loadEarlier),
                                     ),
                             ),
                           );
@@ -149,9 +151,9 @@ class _ChatScreenState extends State<ChatScreen> {
                             onSubmitted: state.sending
                                 ? null
                                 : (_) => _send(context),
-                            decoration: const InputDecoration(
-                              hintText: 'Сообщение',
-                              border: OutlineInputBorder(),
+                            decoration: InputDecoration(
+                              hintText: l10n.messageHint,
+                              border: const OutlineInputBorder(),
                               isDense: true,
                             ),
                           ),

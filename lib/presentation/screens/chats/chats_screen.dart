@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:voosu/core/di/service_locator.dart';
+import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/presentation/screens/chats/chats_cubit.dart';
 import 'package:voosu/presentation/widgets/app_scaffold.dart';
 
@@ -10,6 +11,7 @@ class ChatsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return BlocProvider(
       create: (_) => getIt<ChatsCubit>()..start(),
       child: BlocListener<ChatsCubit, ChatsState>(
@@ -18,15 +20,15 @@ class ChatsScreen extends StatelessWidget {
           context.go('/login');
         },
         child: AppScaffold(
-          title: 'Чаты',
+          title: l10n.chats,
           actions: [
             IconButton(
-              tooltip: 'Поиск',
+              tooltip: l10n.search,
               onPressed: () => context.push('/search'),
               icon: const Icon(Icons.search),
             ),
             IconButton(
-              tooltip: 'Настройки',
+              tooltip: l10n.settings,
               onPressed: () => context.push('/settings'),
               icon: const Icon(Icons.settings_outlined),
             ),
@@ -34,7 +36,7 @@ class ChatsScreen extends StatelessWidget {
               buildWhen: (prev, next) => prev.loggingOut != next.loggingOut,
               builder: (context, state) {
                 return IconButton(
-                  tooltip: 'Выйти',
+                  tooltip: l10n.logout,
                   onPressed: state.loggingOut
                       ? null
                       : () => context.read<ChatsCubit>().logout(),
@@ -65,7 +67,7 @@ class ChatsScreen extends StatelessWidget {
                         const SizedBox(height: 16),
                         FilledButton(
                           onPressed: () => context.read<ChatsCubit>().start(),
-                          child: const Text('Повторить'),
+                          child: Text(l10n.retry),
                         ),
                       ],
                     ),
@@ -80,7 +82,7 @@ class ChatsScreen extends StatelessWidget {
                       actions: [
                         TextButton(
                           onPressed: () => context.read<ChatsCubit>().start(),
-                          child: const Text('OK'),
+                          child: Text(l10n.ok),
                         ),
                       ],
                     ),
@@ -88,7 +90,7 @@ class ChatsScreen extends StatelessWidget {
                     child: state.chats.isEmpty
                         ? Center(
                             child: Text(
-                              'Нет чатов.\nНайдите пользователя через поиск',
+                              l10n.noChats,
                               textAlign: TextAlign.center,
                               style: Theme.of(context).textTheme.bodyLarge,
                             ),

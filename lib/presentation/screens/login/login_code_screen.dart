@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/core/theme/app_theme.dart';
 import 'package:voosu/presentation/screens/login/auth_cubit.dart';
 import 'package:voosu/presentation/screens/login/login_widgets.dart';
@@ -42,6 +43,7 @@ class _LoginCodeScreenState extends State<LoginCodeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: BlocConsumer<AuthCubit, AuthState>(
@@ -59,14 +61,14 @@ class _LoginCodeScreenState extends State<LoginCodeScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'VooSu',
+                  l10n.appTitle,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.displaySmall
                       ?.copyWith(color: AppColors.text, height: 1.05),
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Код отправлен на $email',
+                  l10n.codeSentTo(email),
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyLarge
                       ?.copyWith(color: AppColors.textSecondary, height: 1.35),
@@ -84,9 +86,9 @@ class _LoginCodeScreenState extends State<LoginCodeScreen> {
                     FilteringTextInputFormatter.digitsOnly,
                     LengthLimitingTextInputFormatter(8),
                   ],
-                  decoration: const InputDecoration(
-                    labelText: 'Код',
-                    hintText: '6 цифр',
+                  decoration: InputDecoration(
+                    labelText: l10n.code,
+                    hintText: l10n.codeHint,
                   ),
                   onSubmitted: (_) => _submit(context),
                 ),
@@ -95,7 +97,7 @@ class _LoginCodeScreenState extends State<LoginCodeScreen> {
                   children: [
                     TextButton(
                       onPressed: state.busy ? null : () => _back(context),
-                      child: const Text('Отмена'),
+                      child: Text(l10n.cancel),
                     ),
                     const Spacer(),
                     TextButton(
@@ -104,8 +106,8 @@ class _LoginCodeScreenState extends State<LoginCodeScreen> {
                           : () => context.read<AuthCubit>().resendCode(),
                       child: Text(
                         state.resendCooldown > 0
-                            ? 'Повтор через ${state.resendCooldown} с'
-                            : 'Отправить снова',
+                            ? l10n.resendIn(state.resendCooldown)
+                            : l10n.resendAgain,
                       ),
                     ),
                   ],
@@ -131,7 +133,7 @@ class _LoginCodeScreenState extends State<LoginCodeScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text('Войти'),
+                      : Text(l10n.signIn),
                 ),
               ],
             ),

@@ -62,19 +62,6 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
-  Future<Chat> createGroupChat() async {
-    await bootstrap();
-    final grp = _client.createGroupChat();
-    final ctrl = await grp.open(grp.startMetaQuery().build(), null);
-    if (!CtrlMessages.isSuccess(ctrl.code)) {
-      throw StateError(CtrlMessages.messageFor(ctrl.code));
-    }
-
-    final id = grp.name ?? ctrl.topic ?? '';
-    return Chat(id: id, title: _topicTitle(id, null), updated: ctrl.ts);
-  }
-
-  @override
   Future<void> openChat(String topicId) async {
     final topic = _client.getChat(topicId);
     if (!topic.isOpen) {
