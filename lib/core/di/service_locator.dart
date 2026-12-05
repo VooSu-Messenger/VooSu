@@ -1,0 +1,74 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:get_it/get_it.dart';
+import 'package:voosu/core/config/app_config.dart';
+import 'package:voosu/data/data_sources/local/secure_token_storage.dart';
+import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
+import 'package:voosu/data/repositories/auth_repository_impl.dart';
+import 'package:voosu/data/repositories/chat_repository_impl.dart';
+import 'package:voosu/data/repositories/search_repository_impl.dart';
+import 'package:voosu/domain/repositories/auth_repository.dart';
+import 'package:voosu/domain/repositories/chat_repository.dart';
+import 'package:voosu/domain/repositories/search_repository.dart';
+import 'package:voosu/domain/usecases/auth/has_session.dart';
+import 'package:voosu/domain/usecases/auth/login_token.dart';
+import 'package:voosu/domain/usecases/auth/logout.dart';
+import 'package:voosu/domain/usecases/auth/request_email_code.dart';
+import 'package:voosu/domain/usecases/auth/verify_email_code.dart';
+import 'package:voosu/domain/usecases/chat/load_earlier_messages.dart';
+import 'package:voosu/domain/usecases/chat/observe_messages.dart';
+import 'package:voosu/domain/usecases/chat/send_message.dart';
+import 'package:voosu/domain/usecases/chats/create_group_chat.dart';
+import 'package:voosu/domain/usecases/chats/observe_chat_list.dart';
+import 'package:voosu/domain/usecases/connection/connect.dart';
+import 'package:voosu/domain/usecases/connection/disconnect.dart';
+import 'package:voosu/domain/usecases/connection/watch_connection.dart';
+import 'package:voosu/domain/usecases/search/search_contacts.dart';
+import 'package:voosu/presentation/screens/chat/chat_cubit.dart';
+import 'package:voosu/presentation/screens/chats/chats_cubit.dart';
+import 'package:voosu/presentation/screens/search/search_cubit.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+final GetIt getIt = GetIt.instance;
+
+Future<void> setupServiceLocator(AppConfig config) async {
+  final prefs = await SharedPreferences.getInstance();
+
+  getIt
+    ..registerSingleton<AppConfig>(config)
+    ..registerSingleton<SharedPreferences>(prefs)
+    ..registerSingleton<FlutterSecureStorage>(const FlutterSecureStorage())
+    ..registerSingleton<SecureTokenStorage>(
+      SecureTokenStorage(
+        secureStorage: getIt<FlutterSecureStorage>(),
+        prefs: prefs,
+      ),
+    )
+    ..registerLazySingleton<VooSuSdkGateway>(() => VooSuSdkGateway(
+        getIt<AppConfig>()
+    ))
+    ..registerLazySingleton<AuthRepository>(() => AuthRepositoryImpl(
+      getIt<SecureTokenStorage>(),
+      () => getIt<VooSuSdkGateway>(),
+    ))
+    ..registerLazySingleton<ChatRepository>(() => ChatRepositoryImpl(getIt()))
+    ..registerLazySingleton<SearchRepository>(() => SearchRepositoryImpl(getIt()))
+    ..registerFactory(() => HasSession(getIt()))
+    ..registerFactory(() => RequestEmailCode(getIt()))
+    ..registerFactory(() => VerifyEmailCode(getIt()))
+    ..registerFactory(() => LoginToken(getIt()))
+    ..registerFactory(() => Logout(getIt()))
+    ..registerFactory(() => Connect(getIt()))
+    ..registerFactory(() => Disconnect(getIt()))
+    ..registerFactory(() => WatchConnection(getIt()))
+    ..registerFactory(() => ObserveChatList(getIt()))
+    ..registerFactory(() => CreateGroupChat(getIt()))
+    ..registerFactory(() => LoadEarlierMessages(getIt()))
+    ..registerFactory(() => ObserveMessages(getIt()))
+    ..registerFactory(() => SendMessage(getIt()))
+    ..registerFactory(() => SearchContacts(getIt()))
+    ..registerFactory(() => ChatsCubit(getIt(), getIt()))
+    ..registerFactory(() => SearchCubit(getIt()))
+    ..registerFactoryParam<ChatCubit, String, void>(
+      (topicId, _) => ChatCubit(topicId, getIt(), getIt(), getIt()),
+    );
+}

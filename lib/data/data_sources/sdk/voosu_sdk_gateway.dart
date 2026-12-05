@@ -1,0 +1,70 @@
+import 'package:voosu_sdk/voosu_sdk.dart' as sdk;
+import 'package:voosu/core/config/app_config.dart';
+import 'package:voosu/domain/entities/connection_status.dart';
+import 'package:rxdart/rxdart.dart';
+
+class VooSuSdkGateway {
+  VooSuSdkGateway(AppConfig config) : _client = sdk.VooSuSdk(
+    'VooSU',
+    sdk.ConnectionOptions(config.host, config.apiKey, secure: config.secure),
+    false,
+  ) {
+    _client.onConnected.listen((_) {
+      _status.add(ConnectionStatus.connected);
+    });
+    _client.onDisconnect.listen((_) {
+      _status.add(ConnectionStatus.disconnected);
+    });
+  }
+
+  final sdk.VooSuSdk _client;
+  final BehaviorSubject<ConnectionStatus> _status = BehaviorSubject<ConnectionStatus>.seeded(ConnectionStatus.disconnected);
+
+  sdk.VooSuSdk get client => _client;
+
+  Stream<ConnectionStatus> get status => _status.stream;
+
+  bool get isConnected => _client.isConnected;
+
+  bool get isAuthorized => _client.isAuthorized;
+
+  String? get userId => _client.isAuthorized ? _client.userId : null;
+
+  String? get authToken => _client.token?.token;
+
+  Future<void> connect({String? authToken}) async {
+    _status.add(ConnectionStatus.connecting);
+    try {
+      await _client.connect(authToken: authToken);
+      _status.add(ConnectionStatus.connected);
+    } catch (_) {
+      _status.add(ConnectionStatus.disconnected);
+      rethrow;
+    }
+  }
+
+  Future<void> close() async {
+    try {
+      await _client.close();
+    } catch (_) {
+    } finally {
+      _status.add(ConnectionStatus.disconnected);
+    }
+  }
+
+  Future<sdk.CtrlMessage> setAuthenticationEmailAddress(String email) {
+    return _client.setAuthenticationEmailAddress(email);
+  }
+
+  Future<sdk.CtrlMessage> checkAuthenticationCode(String email, String code) {
+    return _client.checkAuthenticationCode(email, code);
+  }
+
+  Future<sdk.CtrlMessage> checkAuthenticationToken(String token) {
+    return _client.checkAuthenticationToken(token);
+  }
+
+  void dispose() {
+    _status.close();
+  }
+}
