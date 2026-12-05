@@ -37,7 +37,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     controller: _controller,
                     autofocus: true,
                     decoration: const InputDecoration(
-                      hintText: 'Имя пользователя или группа',
+                      hintText: 'Имя, @username или группа',
                       prefixIcon: Icon(Icons.search),
                       border: OutlineInputBorder(),
                       isDense: true,

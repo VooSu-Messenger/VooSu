@@ -89,8 +89,8 @@ class AuthRepositoryImpl implements AuthRepository {
       user: User(
         id: userId,
         email: email,
-        username: _defaultUsername(email),
-        displayName: _defaultUsername(email),
+        firstName: _defaultUsername(email),
+        lastName: null,
       ),
       session: session,
     );
@@ -143,7 +143,7 @@ class AuthRepositoryImpl implements AuthRepository {
     if (email == null || email.isEmpty) {
       return null;
     }
-    
+
     final at = email.indexOf('@');
     if (at <= 0) {
       return email;

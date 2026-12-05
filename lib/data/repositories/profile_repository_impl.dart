@@ -23,7 +23,6 @@ class ProfileRepositoryImpl implements ProfileRepository {
         throw StateError(CtrlMessages.messageFor(ctrl.code));
       }
     }
-    
     return me;
   }
 
@@ -34,24 +33,49 @@ class ProfileRepositoryImpl implements ProfileRepository {
   }
 
   @override
-  Future<User> updateDisplayName(String name) async {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) {
+  Future<User> updateProfileName({
+    required String firstName,
+    required String lastName,
+  }) async {
+    final fn = firstName.trim();
+    final ln = lastName.trim();
+    if (fn.isEmpty) {
       throw StateError('Введите имя');
     }
-
-    if (trimmed.runes.length > 64) {
-      throw StateError('Имя слишком длинное');
+    if (fn.runes.length > 64 || ln.runes.length > 64) {
+      throw StateError('Слишком длинное значение');
     }
 
     final me = await _ensureMe();
     final ctrl = await me.setMeta(
-      sdk.SetParams(desc: sdk.ChatInfo(public: {'fn': trimmed})),
+      sdk.SetParams(desc: sdk.ChatInfo(public: {'fn': fn, 'ln': ln})),
+    );
+    if (!CtrlMessages.isSuccess(ctrl.code)) {
+      throw StateError(CtrlMessages.messageFor(ctrl.code));
+    }
+
+    return _userFromMe(me);
+  }
+
+  @override
+  Future<User> updateUsername(String username) async {
+    final un = username.trim().toLowerCase();
+    if (un.isEmpty) {
+      throw StateError('Введите имя пользователя');
+    }
+
+    if (!_isValidUsername(un)) {
+      throw StateError('Имя пользователя: 3-32 символа, латиница, цифры и _');
+    }
+
+    final me = await _ensureMe();
+    final ctrl = await me.setMeta(
+      sdk.SetParams(desc: sdk.ChatInfo(public: {'un': un})),
     );
     if (!CtrlMessages.isSuccess(ctrl.code)) {
       throw StateError(
         ctrl.code == 400
-            ? 'Имя недоступно или уже занято'
+            ? 'Имя пользователя недоступно или занято'
             : CtrlMessages.messageFor(ctrl.code),
       );
     }
@@ -59,16 +83,29 @@ class ProfileRepositoryImpl implements ProfileRepository {
   }
 
   User _userFromMe(sdk.Me me) {
-    final fn = _publicFn(me.public);
-    return User(id: _sdk.userId ?? '', displayName: fn, username: fn);
+    final public = me.public;
+    return User(
+      id: _sdk.userId ?? '',
+      firstName: _field(public, 'fn'),
+      lastName: _field(public, 'ln'),
+      username: _field(public, 'un'),
+    );
   }
 
-  String? _publicFn(dynamic public) {
-    if (public is Map && public['fn'] != null) {
-      final value = public['fn'].toString().trim();
+  String? _field(dynamic public, String key) {
+    if (public is Map && public[key] != null) {
+      final value = public[key].toString().trim();
       return value.isEmpty ? null : value;
     }
 
     return null;
+  }
+
+  bool _isValidUsername(String value) {
+    if (value.length < 3 || value.length > 32) {
+      return false;
+    }
+
+    return RegExp(r'^[a-z0-9_]+$').hasMatch(value);
   }
 }

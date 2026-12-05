@@ -24,7 +24,8 @@ import 'package:voosu/domain/usecases/connection/connect.dart';
 import 'package:voosu/domain/usecases/connection/disconnect.dart';
 import 'package:voosu/domain/usecases/connection/watch_connection.dart';
 import 'package:voosu/domain/usecases/profile/get_profile.dart';
-import 'package:voosu/domain/usecases/profile/update_display_name.dart';
+import 'package:voosu/domain/usecases/profile/update_profile_name.dart';
+import 'package:voosu/domain/usecases/profile/update_username.dart';
 import 'package:voosu/domain/usecases/search/search_contacts.dart';
 import 'package:voosu/presentation/screens/chat/chat_cubit.dart';
 import 'package:voosu/presentation/screens/chats/chats_cubit.dart';
@@ -77,10 +78,11 @@ Future<void> setupServiceLocator(AppConfig config) async {
     ..registerFactory(() => SendMessage(getIt()))
     ..registerFactory(() => SearchContacts(getIt()))
     ..registerFactory(() => GetProfile(getIt()))
-    ..registerFactory(() => UpdateDisplayName(getIt()))
+    ..registerFactory(() => UpdateProfileName(getIt()))
+    ..registerFactory(() => UpdateUsername(getIt()))
     ..registerFactory(() => ChatsCubit(getIt(), getIt()))
     ..registerFactory(() => SearchCubit(getIt()))
-    ..registerFactory(() => SettingsCubit(getIt(), getIt()))
+    ..registerFactory(() => SettingsCubit(getIt(), getIt(), getIt()))
     ..registerFactoryParam<ChatCubit, String, void>(
       (topicId, _) => ChatCubit(topicId, getIt(), getIt(), getIt()),
     );

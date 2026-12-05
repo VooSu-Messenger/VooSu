@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:voosu/core/errors/ctrl_messages.dart';
+import 'package:voosu/core/utils/public_name.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
 import 'package:voosu/domain/entities/chat.dart';
 import 'package:voosu/domain/entities/chat_message.dart';
@@ -189,11 +190,7 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   String _topicTitle(String topicId, dynamic public) {
-    if (public is Map && public['fn'] != null) {
-      return public['fn'].toString();
-    }
-
-    return topicId;
+    return titleFromPublic(public, fallback: topicId);
   }
 
   String _messageText(dynamic content) {

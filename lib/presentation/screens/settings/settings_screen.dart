@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/presentation/screens/settings/settings_cubit.dart';
@@ -12,12 +13,15 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  final _name = TextEditingController();
-  var _seeded = false;
+  final _firstName = TextEditingController();
+  final _lastName = TextEditingController();
+  final _username = TextEditingController();
 
   @override
   void dispose() {
-    _name.dispose();
+    _firstName.dispose();
+    _lastName.dispose();
+    _username.dispose();
     super.dispose();
   }
 
@@ -27,20 +31,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
       create: (_) => getIt<SettingsCubit>()..load(),
       child: BlocConsumer<SettingsCubit, SettingsState>(
         listenWhen: (prev, next) =>
-            (!prev.saved && next.saved) ||
-            (prev.displayName != next.displayName && !_seeded) ||
-            (prev.loading && !next.loading && next.displayName.isNotEmpty),
+            (prev.savedKind != next.savedKind &&
+                next.savedKind != SettingsSaveKind.none) ||
+            (prev.loading && !next.loading && next.error == null),
         listener: (context, state) {
-          if (!_seeded && !state.loading) {
-            _name.text = state.displayName;
-            _seeded = true;
+          if (!state.loading && state.error == null) {
+            _firstName.text = state.firstName;
+            _lastName.text = state.lastName;
+            _username.text = state.username;
           }
-          if (state.saved && mounted) {
+          if (state.savedKind != SettingsSaveKind.none && mounted) {
+            final text = switch (state.savedKind) {
+              SettingsSaveKind.name => 'Имя и фамилия сохранены',
+              SettingsSaveKind.username => 'Имя пользователя сохранено',
+              SettingsSaveKind.none => '',
+            };
             ScaffoldMessenger.of(context)
-                .showSnackBar(const SnackBar(content: Text('Имя сохранено')));
+                .showSnackBar(SnackBar(content: Text(text)));
           }
         },
         builder: (context, state) {
+          final busy = state.savingName || state.savingUsername;
           return AppScaffold(
             title: 'Настройки',
             body: state.loading
@@ -62,28 +73,86 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const SizedBox(height: 12),
                       ],
                       Text(
-                        'Имя пользователя',
+                        'Имя и фамилия',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Это имя видно другим в поиске и чатах',
+                        'Как вас видят в чатах и поиске',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                       const SizedBox(height: 16),
                       TextField(
-                        controller: _name,
-                        enabled: !state.saving,
-                        textInputAction: TextInputAction.done,
+                        controller: _firstName,
+                        enabled: !busy,
+                        textInputAction: TextInputAction.next,
+                        textCapitalization: TextCapitalization.words,
                         maxLength: 64,
                         decoration: const InputDecoration(
-                          hintText: 'Как вас называть',
+                          labelText: 'Имя',
                           counterText: '',
                         ),
-                        onSubmitted: (value) =>
-                            context.read<SettingsCubit>().save(value),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _lastName,
+                        enabled: !busy,
+                        textInputAction: TextInputAction.done,
+                        textCapitalization: TextCapitalization.words,
+                        maxLength: 64,
+                        decoration: const InputDecoration(
+                          labelText: 'Фамилия',
+                          counterText: '',
+                        ),
+                        onSubmitted: (_) => _saveName(context),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: busy ? null : () => _saveName(context),
+                        child: state.savingName
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Сохранить имя'),
+                      ),
+                      const SizedBox(height: 32),
+                      Text(
+                        'Имя пользователя',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Уникальный логин для поиска: латиница, цифры и _',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: _username,
+                        enabled: !busy,
+                        textInputAction: TextInputAction.done,
+                        autocorrect: false,
+                        maxLength: 32,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'[a-zA-Z0-9_]'),
+                          ),
+                          _LowerCaseTextFormatter(),
+                        ],
+                        decoration: const InputDecoration(
+                          labelText: 'Username',
+                          hintText: 'Как вас называть',
+                          prefixText: '@',
+                          counterText: '',
+                        ),
+                        onSubmitted: (_) => _saveUsername(context),
                       ),
                       if (state.userId != null) ...[
                         const SizedBox(height: 8),
@@ -97,14 +166,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                         ),
                       ],
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 16),
                       FilledButton(
-                        onPressed: state.saving
-                            ? null
-                            : () => context.read<SettingsCubit>().save(
-                                _name.text,
-                              ),
-                        child: state.saving
+                        onPressed: busy ? null : () => _saveUsername(context),
+                        child: state.savingUsername
                             ? const SizedBox(
                                 width: 22,
                                 height: 22,
@@ -112,7 +177,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Text('Сохранить'),
+                            : const Text('Сохранить username'),
                       ),
                     ],
                   ),
@@ -120,5 +185,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
         },
       ),
     );
+  }
+
+  void _saveName(BuildContext context) {
+    context.read<SettingsCubit>().saveName(_firstName.text, _lastName.text);
+  }
+
+  void _saveUsername(BuildContext context) {
+    context.read<SettingsCubit>().saveUsername(_username.text);
+  }
+}
+
+class _LowerCaseTextFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    return newValue.copyWith(text: newValue.text.toLowerCase());
   }
 }

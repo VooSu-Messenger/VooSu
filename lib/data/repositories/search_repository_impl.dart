@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:voosu/core/errors/ctrl_messages.dart';
+import 'package:voosu/core/utils/public_name.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
 import 'package:voosu/domain/entities/search_hit.dart';
 import 'package:voosu/domain/repositories/search_repository.dart';
@@ -42,9 +43,9 @@ class SearchRepositoryImpl implements SearchRepository {
     var skipClear = true;
     sub = fnd.onSubsUpdated.listen((contacts) {
       if (skipClear && contacts.isEmpty) {
+        skipClear = false;
         return;
       }
-
       skipClear = false;
       if (!completer.isCompleted) {
         completer.complete(_mapHits(contacts));
@@ -56,9 +57,15 @@ class SearchRepositoryImpl implements SearchRepository {
       if (!CtrlMessages.isSuccess(ctrl.code)) {
         throw StateError(CtrlMessages.messageFor(ctrl.code));
       }
-      return await completer.future.timeout(const Duration(seconds: 5));
-    } on TimeoutException {
-      return _mapHits(fnd.results);
+
+      if (!completer.isCompleted) {
+        completer.complete(_mapHits(fnd.results));
+      }
+
+      return await completer.future.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => _mapHits(fnd.results),
+      );
     } finally {
       await sub.cancel();
     }
@@ -79,25 +86,12 @@ class SearchRepositoryImpl implements SearchRepository {
       hits.add(
         SearchHit(
           topicId: topicId,
-          title: _title(topicId, c.public),
+          title: titleFromPublic(c.public, fallback: topicId),
           isUser: topicId.startsWith('usr'),
         ),
       );
     }
 
     return hits;
-  }
-
-  String _title(String topicId, dynamic public) {
-    if (public is Map) {
-      final fn = public['fn'];
-      if (fn != null) {
-        final value = fn.toString().trim();
-        if (value.isNotEmpty) {
-          return value;
-        }
-      }
-    }
-    return topicId;
   }
 }
