@@ -25,6 +25,11 @@ class ChatsScreen extends StatelessWidget {
               onPressed: () => context.push('/search'),
               icon: const Icon(Icons.search),
             ),
+            IconButton(
+              tooltip: 'Настройки',
+              onPressed: () => context.push('/settings'),
+              icon: const Icon(Icons.settings_outlined),
+            ),
             BlocBuilder<ChatsCubit, ChatsState>(
               buildWhen: (prev, next) => prev.loggingOut != next.loggingOut,
               builder: (context, state) {

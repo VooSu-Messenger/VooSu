@@ -16,6 +16,11 @@ class ChatRepositoryImpl implements ChatRepository {
   sdk.VooSuSdk get _client => _sdk.client;
 
   @override
+  void clearLocal() {
+    _me = null;
+  }
+
+  @override
   Future<void> bootstrap() async {
     if (!_sdk.isConnected) {
       throw StateError('нет соединения с сервером');

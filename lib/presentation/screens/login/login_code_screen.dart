@@ -133,8 +133,6 @@ class _LoginCodeScreenState extends State<LoginCodeScreen> {
                         )
                       : const Text('Войти'),
                 ),
-                const SizedBox(height: 20),
-                ConnectionHint(status: state.status),
               ],
             ),
           );

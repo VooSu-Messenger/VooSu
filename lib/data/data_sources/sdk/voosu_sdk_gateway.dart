@@ -58,6 +58,20 @@ class VooSuSdkGateway {
     }
   }
 
+  Future<void> logout() async {
+    try {
+      await _client.logout();
+    } catch (_) {
+      _client.clearLocalState();
+    } finally {
+      _status.add(ConnectionStatus.disconnected);
+    }
+  }
+
+  void clearLocalState() {
+    _client.clearLocalState();
+  }
+
   Future<sdk.CtrlMessage> setAuthenticationEmailAddress(String email) {
     return _client.setAuthenticationEmailAddress(email);
   }

@@ -19,6 +19,9 @@ abstract class AuthRepository {
 
   Future<void> close();
 
+  // Выход: закрыть соединение и сбросить локальные данные SDK
+  Future<void> logout();
+
   // Учётные данные (сервер)
   Future<void> setAuthenticationEmailAddress(String email);
 

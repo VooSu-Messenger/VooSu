@@ -14,7 +14,7 @@ abstract class ChatRepository {
 
   Future<void> sendMessage(String topicId, String text);
 
-  // Загрузить более ранние сообщения.
-  // Возвращает false, если раньше больше нет
   Future<bool> loadEarlierMessages(String topicId, {int limit = 50});
+
+  void clearLocal();
 }

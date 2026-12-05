@@ -5,9 +5,11 @@ import 'package:voosu/data/data_sources/local/secure_token_storage.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
 import 'package:voosu/data/repositories/auth_repository_impl.dart';
 import 'package:voosu/data/repositories/chat_repository_impl.dart';
+import 'package:voosu/data/repositories/profile_repository_impl.dart';
 import 'package:voosu/data/repositories/search_repository_impl.dart';
 import 'package:voosu/domain/repositories/auth_repository.dart';
 import 'package:voosu/domain/repositories/chat_repository.dart';
+import 'package:voosu/domain/repositories/profile_repository.dart';
 import 'package:voosu/domain/repositories/search_repository.dart';
 import 'package:voosu/domain/usecases/auth/has_session.dart';
 import 'package:voosu/domain/usecases/auth/login_token.dart';
@@ -21,10 +23,13 @@ import 'package:voosu/domain/usecases/chats/observe_chat_list.dart';
 import 'package:voosu/domain/usecases/connection/connect.dart';
 import 'package:voosu/domain/usecases/connection/disconnect.dart';
 import 'package:voosu/domain/usecases/connection/watch_connection.dart';
+import 'package:voosu/domain/usecases/profile/get_profile.dart';
+import 'package:voosu/domain/usecases/profile/update_display_name.dart';
 import 'package:voosu/domain/usecases/search/search_contacts.dart';
 import 'package:voosu/presentation/screens/chat/chat_cubit.dart';
 import 'package:voosu/presentation/screens/chats/chats_cubit.dart';
 import 'package:voosu/presentation/screens/search/search_cubit.dart';
+import 'package:voosu/presentation/screens/settings/settings_cubit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final GetIt getIt = GetIt.instance;
@@ -55,11 +60,14 @@ Future<void> setupServiceLocator(AppConfig config) async {
     ..registerLazySingleton<SearchRepository>(
       () => SearchRepositoryImpl(getIt()),
     )
+    ..registerLazySingleton<ProfileRepository>(
+      () => ProfileRepositoryImpl(getIt()),
+    )
     ..registerFactory(() => HasSession(getIt()))
     ..registerFactory(() => RequestEmailCode(getIt()))
     ..registerFactory(() => VerifyEmailCode(getIt()))
     ..registerFactory(() => LoginToken(getIt()))
-    ..registerFactory(() => Logout(getIt()))
+    ..registerFactory(() => Logout(getIt(), getIt(), getIt()))
     ..registerFactory(() => Connect(getIt()))
     ..registerFactory(() => Disconnect(getIt()))
     ..registerFactory(() => WatchConnection(getIt()))
@@ -68,8 +76,11 @@ Future<void> setupServiceLocator(AppConfig config) async {
     ..registerFactory(() => ObserveMessages(getIt()))
     ..registerFactory(() => SendMessage(getIt()))
     ..registerFactory(() => SearchContacts(getIt()))
+    ..registerFactory(() => GetProfile(getIt()))
+    ..registerFactory(() => UpdateDisplayName(getIt()))
     ..registerFactory(() => ChatsCubit(getIt(), getIt()))
     ..registerFactory(() => SearchCubit(getIt()))
+    ..registerFactory(() => SettingsCubit(getIt(), getIt()))
     ..registerFactoryParam<ChatCubit, String, void>(
       (topicId, _) => ChatCubit(topicId, getIt(), getIt(), getIt()),
     );

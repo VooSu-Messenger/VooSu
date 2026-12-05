@@ -38,6 +38,9 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<void> close() => _sdk.close();
 
+  @override
+  Future<void> logout() => _sdk.logout();
+
   Future<void> _ensureConnected({String? authToken}) async {
     if (!_sdk.isConnected) {
       await _sdk.connect(authToken: authToken);
@@ -49,7 +52,7 @@ class AuthRepositoryImpl implements AuthRepository {
     if (raw is Map<String, dynamic>) {
       return raw;
     }
-    
+
     if (raw is Map) {
       return Map<String, dynamic>.from(raw);
     }
@@ -83,7 +86,12 @@ class AuthRepositoryImpl implements AuthRepository {
     final session = Session(token: token, userId: userId, email: email);
     await saveSession(session);
     return (
-      user: User(id: userId, email: email, username: email),
+      user: User(
+        id: userId,
+        email: email,
+        username: _defaultUsername(email),
+        displayName: _defaultUsername(email),
+      ),
       session: session,
     );
   }
@@ -129,5 +137,18 @@ class AuthRepositoryImpl implements AuthRepository {
     final ctrl = await _sdk.checkAuthenticationToken(token);
     final stored = await readSession();
     return _fromCtrl(ctrl, stored?.email);
+  }
+
+  String? _defaultUsername(String? email) {
+    if (email == null || email.isEmpty) {
+      return null;
+    }
+    
+    final at = email.indexOf('@');
+    if (at <= 0) {
+      return email;
+    }
+
+    return email.substring(0, at);
   }
 }

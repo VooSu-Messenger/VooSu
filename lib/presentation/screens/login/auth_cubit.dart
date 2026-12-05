@@ -27,7 +27,7 @@ class AuthState {
   final int resendCooldown;
   final bool codeSent;
 
-  bool get canSubmit => !busy && status == ConnectionStatus.connected;
+  bool get canSubmit => !busy;
 
   AuthState copyWith({
     ConnectionStatus? status,

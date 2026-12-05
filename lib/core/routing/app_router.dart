@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:voosu/presentation/screens/chats/chats_screen.dart';
 import 'package:voosu/presentation/screens/chat/chat_screen.dart';
 import 'package:voosu/presentation/screens/search/search_screen.dart';
+import 'package:voosu/presentation/screens/settings/settings_screen.dart';
 import 'package:voosu/presentation/screens/login/login_code_screen.dart';
 import 'package:voosu/presentation/screens/login/login_email_screen.dart';
 import 'package:voosu/presentation/screens/login/login_shell.dart';
@@ -28,6 +29,10 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(path: '/home', builder: (context, state) => const ChatsScreen()),
     GoRoute(path: '/search', builder: (context, state) => const SearchScreen()),
+    GoRoute(
+      path: '/settings',
+      builder: (context, state) => const SettingsScreen(),
+    ),
     GoRoute(
       path: '/chat/:id',
       builder: (context, state) {

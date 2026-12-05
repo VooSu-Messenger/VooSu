@@ -104,10 +104,8 @@ class _LoginEmailScreenState extends State<LoginEmailScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text('Получить код'),
+                      : const Text('Войти'),
                 ),
-                const SizedBox(height: 20),
-                ConnectionHint(status: state.status),
               ],
             ),
           );
