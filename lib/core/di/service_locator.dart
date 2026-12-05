@@ -17,7 +17,6 @@ import 'package:voosu/domain/usecases/auth/verify_email_code.dart';
 import 'package:voosu/domain/usecases/chat/load_earlier_messages.dart';
 import 'package:voosu/domain/usecases/chat/observe_messages.dart';
 import 'package:voosu/domain/usecases/chat/send_message.dart';
-import 'package:voosu/domain/usecases/chats/create_group_chat.dart';
 import 'package:voosu/domain/usecases/chats/observe_chat_list.dart';
 import 'package:voosu/domain/usecases/connection/connect.dart';
 import 'package:voosu/domain/usecases/connection/disconnect.dart';
@@ -43,15 +42,19 @@ Future<void> setupServiceLocator(AppConfig config) async {
         prefs: prefs,
       ),
     )
-    ..registerLazySingleton<VooSuSdkGateway>(() => VooSuSdkGateway(
-        getIt<AppConfig>()
-    ))
-    ..registerLazySingleton<AuthRepository>(() => AuthRepositoryImpl(
-      getIt<SecureTokenStorage>(),
-      () => getIt<VooSuSdkGateway>(),
-    ))
+    ..registerLazySingleton<VooSuSdkGateway>(
+      () => VooSuSdkGateway(getIt<AppConfig>()),
+    )
+    ..registerLazySingleton<AuthRepository>(
+      () => AuthRepositoryImpl(
+        getIt<SecureTokenStorage>(),
+        () => getIt<VooSuSdkGateway>(),
+      ),
+    )
     ..registerLazySingleton<ChatRepository>(() => ChatRepositoryImpl(getIt()))
-    ..registerLazySingleton<SearchRepository>(() => SearchRepositoryImpl(getIt()))
+    ..registerLazySingleton<SearchRepository>(
+      () => SearchRepositoryImpl(getIt()),
+    )
     ..registerFactory(() => HasSession(getIt()))
     ..registerFactory(() => RequestEmailCode(getIt()))
     ..registerFactory(() => VerifyEmailCode(getIt()))
@@ -61,7 +64,6 @@ Future<void> setupServiceLocator(AppConfig config) async {
     ..registerFactory(() => Disconnect(getIt()))
     ..registerFactory(() => WatchConnection(getIt()))
     ..registerFactory(() => ObserveChatList(getIt()))
-    ..registerFactory(() => CreateGroupChat(getIt()))
     ..registerFactory(() => LoadEarlierMessages(getIt()))
     ..registerFactory(() => ObserveMessages(getIt()))
     ..registerFactory(() => SendMessage(getIt()))

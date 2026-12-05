@@ -12,7 +12,8 @@ class SplashState {
 }
 
 class SplashCubit extends Cubit<SplashState> {
-  SplashCubit(this._hasSession, this._checkAuthenticationToken) : super(const SplashState(SplashStatus.loading));
+  SplashCubit(this._hasSession, this._checkAuthenticationToken)
+    : super(const SplashState(SplashStatus.loading));
 
   final HasSession _hasSession;
   final LoginToken _checkAuthenticationToken;
@@ -31,7 +32,7 @@ class SplashCubit extends Cubit<SplashState> {
         emit(const SplashState(SplashStatus.unauthenticated));
         return;
       }
-      
+
       emit(const SplashState(SplashStatus.authenticated));
     } catch (e) {
       emit(SplashState(SplashStatus.unauthenticated, error: e.toString()));

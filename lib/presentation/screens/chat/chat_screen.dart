@@ -54,7 +54,8 @@ class _ChatScreenState extends State<ChatScreen> {
                             Text(state.error!, textAlign: TextAlign.center),
                             const SizedBox(height: 16),
                             FilledButton(
-                              onPressed: () => context.read<ChatCubit>().start(),
+                              onPressed: () =>
+                                  context.read<ChatCubit>().start(),
                               child: const Text('Повторить'),
                             ),
                           ],
@@ -71,47 +72,61 @@ class _ChatScreenState extends State<ChatScreen> {
                           notification.metrics.minScrollExtent + 48) {
                         context.read<ChatCubit>().loadEarlier();
                       }
-                      
+
                       return false;
                     },
                     child: ListView.builder(
-                    padding: const EdgeInsets.all(12),
-                    itemCount: state.messages.length + (state.hasEarlier ? 1 : 0),
-                    itemBuilder: (context, index) {
-                      if (state.hasEarlier && index == 0) {
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Center(
-                            child: state.loadingEarlier
-                              ? const SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                              : TextButton(
-                                onPressed: () => context.read<ChatCubit>().loadEarlier(),
-                                child: const Text('Загрузить раньше'),
-                              ),
+                      padding: const EdgeInsets.all(12),
+                      itemCount:
+                          state.messages.length + (state.hasEarlier ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (state.hasEarlier && index == 0) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Center(
+                              child: state.loadingEarlier
+                                  ? const SizedBox(
+                                      width: 24,
+                                      height: 24,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : TextButton(
+                                      onPressed: () => context
+                                          .read<ChatCubit>()
+                                          .loadEarlier(),
+                                      child: const Text('Загрузить раньше'),
+                                    ),
+                            ),
+                          );
+                        }
+                        final msgIndex = state.hasEarlier ? index - 1 : index;
+                        final msg = state.messages[msgIndex];
+                        return Align(
+                          alignment: msg.isMine
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: msg.isMine
+                                  ? Theme.of(context)
+                                        .colorScheme
+                                        .primaryContainer
+                                  : Theme.of(context)
+                                        .colorScheme
+                                        .surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(msg.text),
                           ),
                         );
-                      }
-                      final msgIndex = state.hasEarlier ? index - 1 : index;
-                      final msg = state.messages[msgIndex];
-                      return Align(
-                        alignment: msg.isMine ? Alignment.centerRight : Alignment.centerLeft,
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(vertical: 4),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: msg.isMine
-                              ? Theme.of(context).colorScheme.primaryContainer
-                              : Theme.of(context).colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(msg.text),
-                        ),
-                      );
-                    },
+                      },
                     ),
                   );
                 },
@@ -131,7 +146,9 @@ class _ChatScreenState extends State<ChatScreen> {
                             minLines: 1,
                             maxLines: 4,
                             textInputAction: TextInputAction.send,
-                            onSubmitted: state.sending ? null : (_) => _send(context),
+                            onSubmitted: state.sending
+                                ? null
+                                : (_) => _send(context),
                             decoration: const InputDecoration(
                               hintText: 'Сообщение',
                               border: OutlineInputBorder(),
@@ -141,14 +158,18 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                         const SizedBox(width: 8),
                         IconButton.filled(
-                          onPressed: state.sending ? null : () => _send(context),
+                          onPressed: state.sending
+                              ? null
+                              : () => _send(context),
                           icon: state.sending
-                            ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                            : const Icon(Icons.send),
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.send),
                         ),
                       ],
                     ),

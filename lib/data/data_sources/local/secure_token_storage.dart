@@ -6,7 +6,7 @@ class SecureTokenStorage {
   SecureTokenStorage({
     required FlutterSecureStorage secureStorage,
     required this._prefs,
-  })  : _secure = secureStorage;
+  }) : _secure = secureStorage;
 
   static const _tokenKey = 'voosu_auth_token';
   static const _userKey = 'voosu_user_id';
@@ -21,7 +21,7 @@ class SecureTokenStorage {
       if (session.userId != null) {
         await _secure.write(key: _userKey, value: session.userId);
       }
-      
+
       if (session.email != null) {
         await _secure.write(key: _emailKey, value: session.email);
       }
@@ -41,7 +41,7 @@ class SecureTokenStorage {
     String? token;
     String? userId;
     String? email;
-    
+
     try {
       token = await _secure.read(key: _tokenKey);
       userId = await _secure.read(key: _userKey);

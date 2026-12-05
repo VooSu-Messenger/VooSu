@@ -6,5 +6,6 @@ class ObserveMessages {
 
   final ChatRepository _chats;
 
-  Stream<List<ChatMessage>> call(String topicId) => _chats.watchMessages(topicId);
+  Stream<List<ChatMessage>> call(String topicId) =>
+      _chats.watchMessages(topicId);
 }

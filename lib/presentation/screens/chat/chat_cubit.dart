@@ -62,13 +62,19 @@ class ChatCubit extends Cubit<ChatState> {
     emit(state.copyWith(loading: true, clearError: true, hasEarlier: true));
     _sub?.cancel();
     _sub = _observeMessages(_topicId).listen(
-      (messages) => emit(state.copyWith(messages: messages, loading: false, clearError: true)),
-      onError: (Object e) => emit(state.copyWith(loading: false, error: e.toString())),
+      (messages) => emit(
+        state.copyWith(messages: messages, loading: false, clearError: true),
+      ),
+      onError: (Object e) =>
+          emit(state.copyWith(loading: false, error: e.toString())),
     );
   }
 
   Future<void> loadEarlier() async {
-    if (_loadEarlierInFlight || state.loadingEarlier || !state.hasEarlier || state.loading) {
+    if (_loadEarlierInFlight ||
+        state.loadingEarlier ||
+        !state.hasEarlier ||
+        state.loading) {
       return;
     }
     _loadEarlierInFlight = true;

@@ -22,7 +22,10 @@ abstract class AuthRepository {
   // Учётные данные (сервер)
   Future<void> setAuthenticationEmailAddress(String email);
 
-  Future<({User user, Session session})> verifyEmailCode(String email, String code);
+  Future<({User user, Session session})> verifyEmailCode(
+    String email,
+    String code,
+  );
 
   Future<({User user, Session session})> checkAuthenticationToken(String token);
 }

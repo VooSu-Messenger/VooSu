@@ -5,5 +5,6 @@ class RequestEmailCode {
 
   final AuthRepository _auth;
 
-  Future<void> call(String email) => _auth.setAuthenticationEmailAddress(email.trim().toLowerCase());
+  Future<void> call(String email) =>
+      _auth.setAuthenticationEmailAddress(email.trim().toLowerCase());
 }

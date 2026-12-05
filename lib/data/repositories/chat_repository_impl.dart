@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:voosu/core/errors/ctrl_messages.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
 import 'package:voosu/domain/entities/chat.dart';
 import 'package:voosu/domain/entities/chat_message.dart';
@@ -59,8 +60,8 @@ class ChatRepositoryImpl implements ChatRepository {
     await bootstrap();
     final grp = _client.createGroupChat();
     final ctrl = await grp.open(grp.startMetaQuery().build(), null);
-    if ((ctrl.code ?? 500) >= 300) {
-      throw StateError(ctrl.text ?? 'не удалось создать чат');
+    if (!CtrlMessages.isSuccess(ctrl.code)) {
+      throw StateError(CtrlMessages.messageFor(ctrl.code));
     }
 
     final id = grp.name ?? ctrl.topic ?? '';
@@ -72,8 +73,8 @@ class ChatRepositoryImpl implements ChatRepository {
     final topic = _client.getChat(topicId);
     if (!topic.isOpen) {
       final ctrl = await topic.open(topic.startMetaQuery().build(), null);
-      if ((ctrl.code ?? 500) >= 300) {
-        throw StateError(ctrl.text ?? 'не удалось подписаться');
+      if (!CtrlMessages.isSuccess(ctrl.code)) {
+        throw StateError(CtrlMessages.messageFor(ctrl.code));
       }
     }
 
@@ -114,8 +115,8 @@ class ChatRepositoryImpl implements ChatRepository {
     }
 
     final ctrl = await topic.sendMessage({'text': text.trim()});
-    if (ctrl != null && (ctrl.code ?? 500) >= 300) {
-      throw StateError(ctrl.text ?? 'сообщение не отправлено');
+    if (ctrl != null && !CtrlMessages.isSuccess(ctrl.code)) {
+      throw StateError(CtrlMessages.messageFor(ctrl.code));
     }
   }
 
@@ -140,12 +141,14 @@ class ChatRepositoryImpl implements ChatRepository {
     for (final c in contacts) {
       final topicId = c.topic;
       if (topicId == null || topicId.isEmpty) continue;
-      chats.add(Chat(
-        id: topicId,
-        title: _topicTitle(topicId, c.public),
-        updated: c.touched ?? c.updated,
-        lastSeq: c.seq,
-      ));
+      chats.add(
+        Chat(
+          id: topicId,
+          title: _topicTitle(topicId, c.public),
+          updated: c.touched ?? c.updated,
+          lastSeq: c.seq,
+        ),
+      );
     }
     chats.sort((a, b) {
       final at = a.updated ?? DateTime.fromMillisecondsSinceEpoch(0);
@@ -156,20 +159,27 @@ class ChatRepositoryImpl implements ChatRepository {
     return chats;
   }
 
-  List<ChatMessage> _mapMessages(List<sdk.DataMessage> messages, String userId) {
-    return messages.where((m) => m.content != null && m.seq != null && (m.hi == null || m.hi == 0))
-      .map((m) {
-        final text = _messageText(m.content);
-        final from = m.from ?? '';
-        return ChatMessage(
-          seq: m.seq!,
-          text: text,
-          fromUserId: from,
-          isMine: from == userId,
-          sentAt: m.ts,
-        );
-      })
-      .toList()
+  List<ChatMessage> _mapMessages(
+    List<sdk.DataMessage> messages,
+    String userId,
+  ) {
+    return messages
+        .where(
+          (m) =>
+              m.content != null && m.seq != null && (m.hi == null || m.hi == 0),
+        )
+        .map((m) {
+          final text = _messageText(m.content);
+          final from = m.from ?? '';
+          return ChatMessage(
+            seq: m.seq!,
+            text: text,
+            fromUserId: from,
+            isMine: from == userId,
+            sentAt: m.ts,
+          );
+        })
+        .toList()
       ..sort((a, b) => a.seq.compareTo(b.seq));
   }
 
@@ -185,7 +195,7 @@ class ChatRepositoryImpl implements ChatRepository {
     if (content is Map && content['text'] != null) {
       return content['text'].toString();
     }
-    
+
     return content?.toString() ?? '';
   }
 }

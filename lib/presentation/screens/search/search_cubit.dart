@@ -46,8 +46,11 @@ class SearchCubit extends Cubit<SearchState> {
       emit(state.copyWith(results: const [], loading: false));
       return;
     }
-    
-    _debounce = Timer(const Duration(milliseconds: 350), () => _runSearch(query));
+
+    _debounce = Timer(
+      const Duration(milliseconds: 350),
+      () => _runSearch(query),
+    );
   }
 
   Future<void> _runSearch(String query) async {

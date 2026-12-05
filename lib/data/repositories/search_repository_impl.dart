@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:voosu/core/errors/ctrl_messages.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
 import 'package:voosu/domain/entities/search_hit.dart';
 import 'package:voosu/domain/repositories/search_repository.dart';
@@ -26,8 +27,8 @@ class SearchRepositoryImpl implements SearchRepository {
     final fnd = _client.getSearch();
     if (!fnd.isOpen) {
       final ctrl = await fnd.open(fnd.startMetaQuery().build(), null);
-      if ((ctrl.code ?? 500) >= 300) {
-        throw StateError(ctrl.text ?? 'не удалось подписаться на fnd');
+      if (!CtrlMessages.isSuccess(ctrl.code)) {
+        throw StateError(CtrlMessages.messageFor(ctrl.code));
       }
     }
 
@@ -38,7 +39,7 @@ class SearchRepositoryImpl implements SearchRepository {
       if (skipClear && contacts.isEmpty) {
         return;
       }
-      
+
       skipClear = false;
       if (!completer.isCompleted) {
         completer.complete(_mapHits(contacts));
@@ -71,7 +72,7 @@ class SearchRepositoryImpl implements SearchRepository {
         ),
       );
     }
-    
+
     return hits;
   }
 

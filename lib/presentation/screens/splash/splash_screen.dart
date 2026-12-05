@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:voosu/core/config/app_config.dart';
 import 'package:voosu/core/di/service_locator.dart';
+import 'package:voosu/core/theme/app_theme.dart';
 import 'package:voosu/domain/usecases/auth/has_session.dart';
 import 'package:voosu/domain/usecases/auth/login_token.dart';
 import 'package:voosu/presentation/screens/splash/splash_cubit.dart';
@@ -13,7 +13,8 @@ class SplashScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => SplashCubit(getIt<HasSession>(), getIt<LoginToken>())..bootstrap(),
+      create: (_) =>
+          SplashCubit(getIt<HasSession>(), getIt<LoginToken>())..bootstrap(),
       child: BlocListener<SplashCubit, SplashState>(
         listener: (context, state) {
           if (state.status == SplashStatus.loading) {
@@ -27,19 +28,35 @@ class SplashScreen extends StatelessWidget {
           }
         },
         child: Scaffold(
-          body: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('VooSU', style: Theme.of(context).textTheme.headlineMedium),
-                const SizedBox(height: 8),
-                Text(
-                  'env: ${getIt<AppConfig>().envName}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 24),
-                const CircularProgressIndicator(),
-              ],
+          backgroundColor: AppColors.bg,
+          body: DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF131E29), AppColors.bg, Color(0xFF0B121A)],
+              ),
+            ),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'VooSu',
+                    style: Theme.of(context).textTheme.displaySmall
+                        ?.copyWith(color: AppColors.text),
+                  ),
+                  const SizedBox(height: 28),
+                  const SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: AppColors.accent,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

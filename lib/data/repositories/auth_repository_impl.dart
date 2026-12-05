@@ -1,3 +1,4 @@
+import 'package:voosu/core/errors/ctrl_messages.dart';
 import 'package:voosu/data/data_sources/local/secure_token_storage.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
 import 'package:voosu/domain/entities/connection_status.dart';
@@ -31,7 +32,8 @@ class AuthRepositoryImpl implements AuthRepository {
   Stream<ConnectionStatus> get connectionStatus => _sdk.status;
 
   @override
-  Future<void> connect({String? authToken}) => _sdk.connect(authToken: authToken);
+  Future<void> connect({String? authToken}) =>
+      _sdk.connect(authToken: authToken);
 
   @override
   Future<void> close() => _sdk.close();
@@ -42,20 +44,42 @@ class AuthRepositoryImpl implements AuthRepository {
     }
   }
 
+  Map<String, dynamic>? _paramsOf(sdk.CtrlMessage ctrl) {
+    final raw = ctrl.params;
+    if (raw is Map<String, dynamic>) {
+      return raw;
+    }
+    
+    if (raw is Map) {
+      return Map<String, dynamic>.from(raw);
+    }
+
+    return null;
+  }
+
+  Never _throwCtrl(sdk.CtrlMessage ctrl) {
+    final params = _paramsOf(ctrl);
+    throw AuthException(
+      CtrlMessages.messageFor(ctrl.code, params: params),
+      code: ctrl.code,
+      params: params,
+    );
+  }
+
   Future<({User user, Session session})> _fromCtrl(
     sdk.CtrlMessage ctrl,
     String? email,
   ) async {
-    if ((ctrl.code ?? 500) >= 300) {
-      throw AuthException(ctrl.text ?? 'ошибка аутентификации', code: ctrl.code);
+    if (!CtrlMessages.isSuccess(ctrl.code)) {
+      _throwCtrl(ctrl);
     }
 
     final token = _sdk.authToken;
     final userId = _sdk.userId;
     if (token == null || token.isEmpty || userId == null) {
-      throw AuthException('сервер не вернул токен');
+      throw AuthException(CtrlMessages.messageFor(500), code: 500);
     }
-    
+
     final session = Session(token: token, userId: userId, email: email);
     await saveSession(session);
     return (
@@ -67,21 +91,40 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<void> setAuthenticationEmailAddress(String email) async {
     await _ensureConnected();
-    final ctrl = await _sdk.setAuthenticationEmailAddress(email);
-    if ((ctrl.code ?? 500) >= 300) {
-      throw AuthException(ctrl.text ?? 'не удалось отправить код', code: ctrl.code);
+    try {
+      final ctrl = await _sdk.setAuthenticationEmailAddress(email);
+      if (!CtrlMessages.isSuccess(ctrl.code)) {
+        _throwCtrl(ctrl);
+      }
+    } on ArgumentError catch (e) {
+      throw AuthException(
+        e.message?.toString() ?? CtrlMessages.messageFor(400),
+        code: 400,
+      );
     }
   }
 
   @override
-  Future<({User user, Session session})> verifyEmailCode(String email, String code) async {
+  Future<({User user, Session session})> verifyEmailCode(
+    String email,
+    String code,
+  ) async {
     await _ensureConnected();
-    final ctrl = await _sdk.checkAuthenticationCode(email, code);
-    return _fromCtrl(ctrl, email);
+    try {
+      final ctrl = await _sdk.checkAuthenticationCode(email, code);
+      return await _fromCtrl(ctrl, email);
+    } on ArgumentError catch (e) {
+      throw AuthException(
+        e.message?.toString() ?? CtrlMessages.messageFor(400),
+        code: 400,
+      );
+    }
   }
 
   @override
-  Future<({User user, Session session})> checkAuthenticationToken(String token) async {
+  Future<({User user, Session session})> checkAuthenticationToken(
+    String token,
+  ) async {
     await _ensureConnected(authToken: token);
     final ctrl = await _sdk.checkAuthenticationToken(token);
     final stored = await readSession();

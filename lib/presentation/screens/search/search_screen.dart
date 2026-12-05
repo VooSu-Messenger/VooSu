@@ -40,7 +40,8 @@ class _SearchScreenState extends State<SearchScreen> {
                   border: OutlineInputBorder(),
                   isDense: true,
                 ),
-                onChanged: (value) => context.read<SearchCubit>().setQuery(value),
+                onChanged: (value) =>
+                    context.read<SearchCubit>().setQuery(value),
               ),
             ),
             Expanded(
@@ -65,7 +66,8 @@ class _SearchScreenState extends State<SearchScreen> {
                   }
                   return ListView.separated(
                     itemCount: state.results.length,
-                    separatorBuilder: (context, index) => const Divider(height: 1),
+                    separatorBuilder: (context, index) =>
+                        const Divider(height: 1),
                     itemBuilder: (context, index) {
                       final hit = state.results[index];
                       return ListTile(

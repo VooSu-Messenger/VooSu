@@ -12,7 +12,7 @@ class LoginToken {
     if (stored == null || stored.token.isEmpty) {
       return null;
     }
-    
+
     return _auth.checkAuthenticationToken(stored.token);
   }
 }

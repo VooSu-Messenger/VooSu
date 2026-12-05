@@ -10,7 +10,8 @@ class VooSuApp extends StatelessWidget {
     return MaterialApp.router(
       title: 'VooSu',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
+      theme: AppTheme.dark,
+      themeMode: ThemeMode.dark,
       routerConfig: appRouter,
     );
   }

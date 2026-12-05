@@ -4,11 +4,16 @@ import 'package:voosu/domain/entities/connection_status.dart';
 import 'package:rxdart/rxdart.dart';
 
 class VooSuSdkGateway {
-  VooSuSdkGateway(AppConfig config) : _client = sdk.VooSuSdk(
-    'VooSU',
-    sdk.ConnectionOptions(config.host, config.apiKey, secure: config.secure),
-    false,
-  ) {
+  VooSuSdkGateway(AppConfig config)
+    : _client = sdk.VooSuSdk(
+        'VooSU',
+        sdk.ConnectionOptions(
+          config.host,
+          config.apiKey,
+          secure: config.secure,
+        ),
+        false,
+      ) {
     _client.onConnected.listen((_) {
       _status.add(ConnectionStatus.connected);
     });
@@ -18,7 +23,8 @@ class VooSuSdkGateway {
   }
 
   final sdk.VooSuSdk _client;
-  final BehaviorSubject<ConnectionStatus> _status = BehaviorSubject<ConnectionStatus>.seeded(ConnectionStatus.disconnected);
+  final BehaviorSubject<ConnectionStatus> _status =
+      BehaviorSubject<ConnectionStatus>.seeded(ConnectionStatus.disconnected);
 
   sdk.VooSuSdk get client => _client;
 
