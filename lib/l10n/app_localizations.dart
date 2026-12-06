@@ -193,7 +193,7 @@ abstract class AppLocalizations {
   /// No description provided for @noChats.
   ///
   /// In ru, this message translates to:
-  /// **'Нет чатов.\nНайдите пользователя через поиск'**
+  /// **'Нет чатов.\nНайдите пользователя или создайте группу'**
   String get noChats;
 
   /// No description provided for @searchHint.
@@ -201,6 +201,36 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Имя или @username'**
   String get searchHint;
+
+  /// No description provided for @createGroup.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новая группа'**
+  String get createGroup;
+
+  /// No description provided for @groupName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название группы'**
+  String get groupName;
+
+  /// No description provided for @create.
+  ///
+  /// In ru, this message translates to:
+  /// **'Создать'**
+  String get create;
+
+  /// No description provided for @leaveGroup.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выйти из группы'**
+  String get leaveGroup;
+
+  /// No description provided for @leaveGroupConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выйти из этой группы?'**
+  String get leaveGroupConfirm;
 
   /// No description provided for @enterQuery.
   ///

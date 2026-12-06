@@ -8,6 +8,10 @@ abstract class ChatRepository {
 
   Future<void> openChat(String topicId);
 
+  Future<String> createGroupChat(String title);
+
+  Future<void> leaveChat(String topicId);
+
   Stream<List<ChatMessage>> watchMessages(String topicId);
 
   Future<void> sendMessage(String topicId, String text);

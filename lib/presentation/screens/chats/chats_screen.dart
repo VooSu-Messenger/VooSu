@@ -9,18 +9,98 @@ import 'package:voosu/presentation/widgets/app_scaffold.dart';
 class ChatsScreen extends StatelessWidget {
   const ChatsScreen({super.key});
 
+  Future<void> _showCreateGroup(BuildContext context) async {
+    final l10n = context.l10n;
+    final controller = TextEditingController();
+    final title = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(l10n.createGroup),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: l10n.groupName,
+              border: const OutlineInputBorder(),
+            ),
+            textInputAction: TextInputAction.done,
+            onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+              child: Text(l10n.create),
+            ),
+          ],
+        );
+      },
+    );
+    if (title == null || title.trim().isEmpty || !context.mounted) {
+      return;
+    }
+    await context.read<ChatsCubit>().createGroup(title);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return BlocProvider(
       create: (_) => getIt<ChatsCubit>()..start(),
-      child: BlocListener<ChatsCubit, ChatsState>(
-        listenWhen: (prev, next) => !prev.loggedOut && next.loggedOut,
-        listener: (context, state) {
-          context.go('/login');
-        },
+      child: MultiBlocListener(
+        listeners: [
+          BlocListener<ChatsCubit, ChatsState>(
+            listenWhen: (prev, next) => !prev.loggedOut && next.loggedOut,
+            listener: (context, state) {
+              context.go('/login');
+            },
+          ),
+          BlocListener<ChatsCubit, ChatsState>(
+            listenWhen: (prev, next) =>
+                next.createdTopicId != null &&
+                next.createdTopicId != prev.createdTopicId,
+            listener: (context, state) {
+              final topicId = state.createdTopicId;
+              if (topicId == null) return;
+              String? title;
+              for (final c in state.chats) {
+                if (c.id == topicId) {
+                  title = c.title;
+                  break;
+                }
+              }
+              context.read<ChatsCubit>().consumeCreatedTopic();
+              context.push(
+                '/chat/${Uri.encodeComponent(topicId)}'
+                '?title=${Uri.encodeComponent(title ?? topicId)}',
+              );
+            },
+          ),
+        ],
         child: AppScaffold(
           title: l10n.chats,
+          floatingActionButton: BlocBuilder<ChatsCubit, ChatsState>(
+            buildWhen: (prev, next) => prev.creatingGroup != next.creatingGroup,
+            builder: (context, state) {
+              return FloatingActionButton(
+                tooltip: l10n.createGroup,
+                onPressed: state.creatingGroup
+                    ? null
+                    : () => _showCreateGroup(context),
+                child: state.creatingGroup
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.group_add),
+              );
+            },
+          ),
           actions: [
             IconButton(
               tooltip: l10n.search,
@@ -103,7 +183,11 @@ class ChatsScreen extends StatelessWidget {
                               final chat = state.chats[index];
                               final preview = chat.lastMessagePreview?.trim();
                               final unread = chat.unread;
+                              final isGroup = chat.id.startsWith('grp');
                               return ListTile(
+                                leading: Icon(
+                                  isGroup ? Icons.group : Icons.person,
+                                ),
                                 title: Text(chat.title),
                                 subtitle: preview == null || preview.isEmpty
                                     ? null

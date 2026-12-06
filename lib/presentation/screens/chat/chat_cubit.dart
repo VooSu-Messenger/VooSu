@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:voosu/domain/entities/chat_message.dart';
+import 'package:voosu/domain/usecases/chat/leave_chat.dart';
 import 'package:voosu/domain/usecases/chat/load_earlier_messages.dart';
 import 'package:voosu/domain/usecases/chat/observe_messages.dart';
 import 'package:voosu/domain/usecases/chat/send_message.dart';
@@ -13,6 +14,8 @@ class ChatState {
     this.loadingEarlier = false,
     this.hasEarlier = true,
     this.sending = false,
+    this.leaving = false,
+    this.left = false,
     this.error,
   });
 
@@ -21,6 +24,8 @@ class ChatState {
   final bool loadingEarlier;
   final bool hasEarlier;
   final bool sending;
+  final bool leaving;
+  final bool left;
   final String? error;
 
   ChatState copyWith({
@@ -29,6 +34,8 @@ class ChatState {
     bool? loadingEarlier,
     bool? hasEarlier,
     bool? sending,
+    bool? leaving,
+    bool? left,
     String? error,
     bool clearError = false,
   }) {
@@ -38,6 +45,8 @@ class ChatState {
       loadingEarlier: loadingEarlier ?? this.loadingEarlier,
       hasEarlier: hasEarlier ?? this.hasEarlier,
       sending: sending ?? this.sending,
+      leaving: leaving ?? this.leaving,
+      left: left ?? this.left,
       error: clearError ? null : (error ?? this.error),
     );
   }
@@ -49,14 +58,18 @@ class ChatCubit extends Cubit<ChatState> {
     this._observeMessages,
     this._sendMessage,
     this._loadEarlierMessages,
+    this._leaveChat,
   ) : super(const ChatState());
 
   final String _topicId;
   final ObserveMessages _observeMessages;
   final SendMessage _sendMessage;
   final LoadEarlierMessages _loadEarlierMessages;
+  final LeaveChat _leaveChat;
   StreamSubscription<List<ChatMessage>>? _sub;
   bool _loadEarlierInFlight = false;
+
+  bool get isGroup => _topicId.startsWith('grp');
 
   void start() {
     emit(state.copyWith(loading: true, clearError: true, hasEarlier: true));
@@ -98,6 +111,17 @@ class ChatCubit extends Cubit<ChatState> {
       emit(state.copyWith(sending: false));
     } catch (e) {
       emit(state.copyWith(sending: false, error: e.toString()));
+    }
+  }
+
+  Future<void> leave() async {
+    if (state.leaving) return;
+    emit(state.copyWith(leaving: true, clearError: true));
+    try {
+      await _leaveChat(_topicId);
+      emit(state.copyWith(leaving: false, left: true));
+    } catch (e) {
+      emit(state.copyWith(leaving: false, error: e.toString()));
     }
   }
 

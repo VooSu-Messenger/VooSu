@@ -380,6 +380,14 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
     return upsertDialog(topicId: topicId, title: '', unread: 0);
   }
 
+  Future<void> deleteDialogAndMessages(String topicId) async {
+    await transaction(() async {
+      await (delete(dialogRows)..where((d) => d.topicId.equals(topicId))).go();
+      await (delete(messageRows)..where((m) => m.topicId.equals(topicId))).go();
+      await (delete(outboxRows)..where((o) => o.topicId.equals(topicId))).go();
+    });
+  }
+
   Future<void> remapTopicId(String fromId, String toId) async {
     if (fromId == toId) return;
     await transaction(() async {

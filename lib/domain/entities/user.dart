@@ -12,8 +12,9 @@ class User {
       if (surname != null && surname!.trim().isNotEmpty) surname!.trim(),
     ];
     if (parts.isNotEmpty) return parts.join(' ');
-    if (username != null && username!.trim().isNotEmpty)
+    if (username != null && username!.trim().isNotEmpty) {
       return username!.trim();
+    }
     return id;
   }
 }

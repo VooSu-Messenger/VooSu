@@ -62,10 +62,25 @@ class AppLocalizationsRu extends AppLocalizations {
   String get ok => 'OK';
 
   @override
-  String get noChats => 'Нет чатов.\nНайдите пользователя через поиск';
+  String get noChats => 'Нет чатов.\nНайдите пользователя или создайте группу';
 
   @override
   String get searchHint => 'Имя или @username';
+
+  @override
+  String get createGroup => 'Новая группа';
+
+  @override
+  String get groupName => 'Название группы';
+
+  @override
+  String get create => 'Создать';
+
+  @override
+  String get leaveGroup => 'Выйти из группы';
+
+  @override
+  String get leaveGroupConfirm => 'Выйти из этой группы?';
 
   @override
   String get enterQuery => 'Введите запрос';

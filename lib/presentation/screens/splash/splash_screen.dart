@@ -15,12 +15,19 @@ class SplashScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => SplashCubit(
-        getIt<HasSession>(),
-        getIt<LoginToken>(),
-        getIt<AuthRepository>(),
-      )..bootstrap(),
+      create: (_) {
+        final cubit = SplashCubit(
+          getIt<HasSession>(),
+          getIt<LoginToken>(),
+          getIt<AuthRepository>(),
+        );
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          cubit.bootstrap();
+        });
+        return cubit;
+      },
       child: BlocListener<SplashCubit, SplashState>(
+        listenWhen: (prev, next) => prev.status != next.status,
         listener: (context, state) {
           if (state.status == SplashStatus.loading) {
             return;

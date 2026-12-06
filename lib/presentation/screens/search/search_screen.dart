@@ -80,7 +80,6 @@ class _SearchScreenState extends State<SearchScreen> {
                           return ListTile(
                             leading: const Icon(Icons.person),
                             title: Text(hit.title),
-                            subtitle: Text(hit.topicId),
                             onTap: () => context.push(
                               '/chat/${Uri.encodeComponent(hit.topicId)}?title=${Uri.encodeComponent(hit.title)}',
                             ),

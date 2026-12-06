@@ -53,7 +53,7 @@ class SearchRepositoryImpl implements SearchRepository {
     });
 
     try {
-      final ctrl = await fnd.searchPublicChats(trimmed);
+      final ctrl = await fnd.searchUsers(trimmed);
       if (!CtrlMessages.isSuccess(ctrl.code)) {
         throw StateError(CtrlMessages.messageFor(ctrl.code));
       }
@@ -79,6 +79,7 @@ class SearchRepositoryImpl implements SearchRepository {
       if (topicId == null || topicId.isEmpty) {
         continue;
       }
+
       if (selfId != null && topicId == selfId) {
         continue;
       }

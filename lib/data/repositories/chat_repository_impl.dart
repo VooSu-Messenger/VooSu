@@ -266,6 +266,57 @@ class ChatRepositoryImpl implements ChatRepository {
     await _markChatRead(topicId);
   }
 
+  @override
+  Future<String> createGroupChat(String title) async {
+    final name = title.trim();
+    if (name.isEmpty) {
+      throw ArgumentError('empty group title');
+    }
+
+    if (!_sdk.isConnected) {
+      throw StateError('offline');
+    }
+
+    final chat = _client.createGroupChat();
+    final ctrl = await chat.open(
+      sdk.GetQuery(),
+      sdk.SetParams(desc: sdk.ChatInfo(public: <String, dynamic>{'fn': name})),
+    );
+    if ((ctrl.code ?? 500) >= 300) {
+      throw StateError(CtrlMessages.messageFor(ctrl.code ?? 500));
+    }
+
+    final topicId = chat.name ?? ctrl.topic;
+    if (topicId == null || topicId.isEmpty) {
+      throw StateError('group topic missing');
+    }
+
+    await _db.upsertDialog(
+      topicId: topicId,
+      title: name,
+      touched: ctrl.ts ?? DateTime.now(),
+      unread: 0,
+    );
+    return topicId;
+  }
+
+  @override
+  Future<void> leaveChat(String topicId) async {
+    final resolved = _client.getChat(topicId).name ?? topicId;
+    if (_sdk.isConnected) {
+      try {
+        final topic = _client.getChat(resolved);
+        if (topic.isOpen || resolved.startsWith('grp')) {
+          await topic.close(true);
+        }
+      } catch (_) {}
+    }
+    await _db.deleteDialogAndMessages(resolved);
+    if (topicId != resolved) {
+      await _db.deleteDialogAndMessages(topicId);
+    }
+  }
+
   Future<void> _markChatRead(String topicId) async {
     final resolved = _client.getChat(topicId).name ?? topicId;
     if (_sdk.isConnected) {
