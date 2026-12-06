@@ -101,9 +101,24 @@ class ChatsScreen extends StatelessWidget {
                                 const Divider(height: 1),
                             itemBuilder: (context, index) {
                               final chat = state.chats[index];
+                              final preview = chat.lastMessagePreview?.trim();
+                              final unread = chat.unread;
                               return ListTile(
                                 title: Text(chat.title),
-                                subtitle: Text(chat.id),
+                                subtitle: preview == null || preview.isEmpty
+                                    ? null
+                                    : Text(
+                                        preview,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                trailing: unread > 0
+                                    ? Badge(
+                                        label: Text(
+                                          unread > 99 ? '99+' : '$unread',
+                                        ),
+                                      )
+                                    : null,
                                 onTap: () => context.push(
                                   '/chat/${Uri.encodeComponent(chat.id)}?title=${Uri.encodeComponent(chat.title)}',
                                 ),

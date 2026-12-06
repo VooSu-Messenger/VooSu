@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/l10n/context_l10n.dart';
+import 'package:voosu/domain/entities/chat_message.dart';
+import 'package:voosu/domain/entities/message_delivery_status.dart';
 import 'package:voosu/presentation/screens/chat/chat_cubit.dart';
 import 'package:voosu/presentation/widgets/app_scaffold.dart';
 
@@ -17,10 +19,12 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   final _controller = TextEditingController();
+  final _scrollController = ScrollController();
 
   @override
   void dispose() {
     _controller.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -29,6 +33,35 @@ class _ChatScreenState extends State<ChatScreen> {
     if (text.trim().isEmpty) return;
     await context.read<ChatCubit>().send(text);
     _controller.clear();
+  }
+
+  Widget? _statusIcon(ChatMessage msg, ColorScheme colors) {
+    if (!msg.isMine) return null;
+    return switch (msg.status) {
+      MessageDeliveryStatus.queued || MessageDeliveryStatus.sending => Icon(
+        Icons.schedule,
+        size: 14,
+        color: colors.onPrimaryContainer.withValues(alpha: 0.7),
+      ),
+      MessageDeliveryStatus.failed => Icon(
+        Icons.error_outline,
+        size: 14,
+        color: colors.error,
+      ),
+      MessageDeliveryStatus.sent => Icon(
+        Icons.done,
+        size: 14,
+        color: colors.onPrimaryContainer.withValues(alpha: 0.7),
+      ),
+    };
+  }
+
+  String? _formatTime(DateTime? sentAt) {
+    if (sentAt == null) return null;
+    final local = sentAt.toLocal();
+    final h = local.hour.toString().padLeft(2, '0');
+    final m = local.minute.toString().padLeft(2, '0');
+    return '$h:$m';
   }
 
   @override
@@ -70,41 +103,44 @@ class _ChatScreenState extends State<ChatScreen> {
                   }
                   return NotificationListener<ScrollNotification>(
                     onNotification: (notification) {
-                      if (notification.metrics.pixels <=
-                          notification.metrics.minScrollExtent + 48) {
+                      if (notification is! ScrollUpdateNotification &&
+                          notification is! OverscrollNotification) {
+                        return false;
+                      }
+                      final metrics = notification.metrics;
+                      if (metrics.pixels <= metrics.minScrollExtent + 80) {
                         context.read<ChatCubit>().loadEarlier();
                       }
-
                       return false;
                     },
                     child: ListView.builder(
+                      controller: _scrollController,
                       padding: const EdgeInsets.all(12),
                       itemCount:
-                          state.messages.length + (state.hasEarlier ? 1 : 0),
+                          state.messages.length +
+                          (state.loadingEarlier ? 1 : 0),
                       itemBuilder: (context, index) {
-                        if (state.hasEarlier && index == 0) {
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
+                        if (state.loadingEarlier && index == 0) {
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 12),
                             child: Center(
-                              child: state.loadingEarlier
-                                  ? const SizedBox(
-                                      width: 24,
-                                      height: 24,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : TextButton(
-                                      onPressed: () => context
-                                          .read<ChatCubit>()
-                                          .loadEarlier(),
-                                      child: Text(l10n.loadEarlier),
-                                    ),
+                              child: SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
                             ),
                           );
                         }
-                        final msgIndex = state.hasEarlier ? index - 1 : index;
+                        final msgIndex = state.loadingEarlier
+                            ? index - 1
+                            : index;
                         final msg = state.messages[msgIndex];
+                        final colors = Theme.of(context).colorScheme;
+                        final statusIcon = _statusIcon(msg, colors);
+                        final timeLabel = _formatTime(msg.sentAt);
                         return Align(
                           alignment: msg.isMine
                               ? Alignment.centerRight
@@ -117,15 +153,35 @@ class _ChatScreenState extends State<ChatScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: msg.isMine
-                                  ? Theme.of(context)
-                                        .colorScheme
-                                        .primaryContainer
-                                  : Theme.of(context)
-                                        .colorScheme
-                                        .surfaceContainerHighest,
+                                  ? colors.primaryContainer
+                                  : colors.surfaceContainerHighest,
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: Text(msg.text),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Flexible(child: Text(msg.text)),
+                                if (timeLabel != null) ...[
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    timeLabel,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: colors.onSurface.withValues(
+                                            alpha: 0.55,
+                                          ),
+                                        ),
+                                  ),
+                                ],
+                                if (statusIcon != null) ...[
+                                  const SizedBox(width: 4),
+                                  statusIcon,
+                                ],
+                              ],
+                            ),
                           ),
                         );
                       },

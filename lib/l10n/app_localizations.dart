@@ -292,12 +292,6 @@ abstract class AppLocalizations {
   /// **'Нет сообщений'**
   String get noMessages;
 
-  /// No description provided for @loadEarlier.
-  ///
-  /// In ru, this message translates to:
-  /// **'Загрузить раньше'**
-  String get loadEarlier;
-
   /// No description provided for @messageHint.
   ///
   /// In ru, this message translates to:

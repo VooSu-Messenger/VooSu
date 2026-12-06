@@ -87,7 +87,6 @@ class SearchRepositoryImpl implements SearchRepository {
         SearchHit(
           topicId: topicId,
           title: titleFromPublic(c.public, fallback: topicId),
-          isUser: topicId.startsWith('usr'),
         ),
       );
     }

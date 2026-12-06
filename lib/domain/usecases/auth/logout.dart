@@ -12,7 +12,7 @@ class Logout {
   Future<void> call() async {
     await _auth.clearSession();
     await _auth.logout();
-    _chats.clearLocal();
+    await _chats.clearLocal();
     _search.clearLocal();
   }
 }

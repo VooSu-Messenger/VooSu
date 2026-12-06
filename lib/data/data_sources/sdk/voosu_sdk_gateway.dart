@@ -1,10 +1,13 @@
+import 'dart:async';
+
 import 'package:voosu_sdk/voosu_sdk.dart' as sdk;
 import 'package:voosu/core/config/app_config.dart';
+import 'package:voosu/data/data_sources/local/secure_token_storage.dart';
 import 'package:voosu/domain/entities/connection_status.dart';
 import 'package:rxdart/rxdart.dart';
 
 class VooSuSdkGateway {
-  VooSuSdkGateway(AppConfig config)
+  VooSuSdkGateway(AppConfig config, this._tokens)
     : _client = sdk.VooSuSdk(
         'VooSU',
         sdk.ConnectionOptions(
@@ -16,15 +19,23 @@ class VooSuSdkGateway {
       ) {
     _client.onConnected.listen((_) {
       _status.add(ConnectionStatus.connected);
+      _reconnectAttempt = 0;
     });
     _client.onDisconnect.listen((_) {
       _status.add(ConnectionStatus.disconnected);
+      _scheduleReconnect();
     });
   }
 
+  final SecureTokenStorage _tokens;
   final sdk.VooSuSdk _client;
   final BehaviorSubject<ConnectionStatus> _status =
       BehaviorSubject<ConnectionStatus>.seeded(ConnectionStatus.disconnected);
+
+  Timer? _reconnectTimer;
+  int _reconnectAttempt = 0;
+  bool _autoReconnect = true;
+  bool _reconnectInFlight = false;
 
   sdk.VooSuSdk get client => _client;
 
@@ -39,17 +50,23 @@ class VooSuSdkGateway {
   String? get authToken => _client.token?.token;
 
   Future<void> connect({String? authToken}) async {
+    _autoReconnect = true;
+    _reconnectTimer?.cancel();
     _status.add(ConnectionStatus.connecting);
     try {
       await _client.connect(authToken: authToken);
       _status.add(ConnectionStatus.connected);
+      _reconnectAttempt = 0;
     } catch (_) {
       _status.add(ConnectionStatus.disconnected);
+      _scheduleReconnect();
       rethrow;
     }
   }
 
   Future<void> close() async {
+    _autoReconnect = false;
+    _reconnectTimer?.cancel();
     try {
       await _client.close();
     } catch (_) {
@@ -59,6 +76,8 @@ class VooSuSdkGateway {
   }
 
   Future<void> logout() async {
+    _autoReconnect = false;
+    _reconnectTimer?.cancel();
     try {
       await _client.logout();
     } catch (_) {
@@ -70,6 +89,47 @@ class VooSuSdkGateway {
 
   void clearLocalState() {
     _client.clearLocalState();
+  }
+
+  void resumeSessionInBackground() {
+    _autoReconnect = true;
+    _scheduleReconnect();
+  }
+
+  void _scheduleReconnect() {
+    if (!_autoReconnect || _reconnectInFlight) return;
+    _reconnectTimer?.cancel();
+    final attempt = _reconnectAttempt;
+    final seconds = (1 << (attempt.clamp(0, 5))).clamp(1, 30);
+    _reconnectTimer = Timer(Duration(seconds: seconds), () {
+      unawaited(_tryReconnect());
+    });
+  }
+
+  Future<void> _tryReconnect() async {
+    if (!_autoReconnect || _client.isConnected || _reconnectInFlight) return;
+    _reconnectInFlight = true;
+    _reconnectAttempt++;
+    try {
+      final session = await _tokens.read();
+      final token = session?.token;
+      if (token == null || token.isEmpty) {
+        _autoReconnect = false;
+        return;
+      }
+      _status.add(ConnectionStatus.connecting);
+      await _client.connect(authToken: token);
+      if (!_client.isAuthorized) {
+        await _client.checkAuthenticationToken(token);
+      }
+      _status.add(ConnectionStatus.connected);
+      _reconnectAttempt = 0;
+    } catch (_) {
+      _status.add(ConnectionStatus.disconnected);
+      _scheduleReconnect();
+    } finally {
+      _reconnectInFlight = false;
+    }
   }
 
   Future<sdk.CtrlMessage> setAuthenticationEmailAddress(String email) {
@@ -85,6 +145,8 @@ class VooSuSdkGateway {
   }
 
   void dispose() {
+    _autoReconnect = false;
+    _reconnectTimer?.cancel();
     _status.close();
   }
 }

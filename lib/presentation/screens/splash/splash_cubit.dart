@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:voosu/domain/repositories/auth_repository.dart';
 import 'package:voosu/domain/usecases/auth/has_session.dart';
 import 'package:voosu/domain/usecases/auth/login_token.dart';
 
@@ -12,11 +13,12 @@ class SplashState {
 }
 
 class SplashCubit extends Cubit<SplashState> {
-  SplashCubit(this._hasSession, this._checkAuthenticationToken)
+  SplashCubit(this._hasSession, this._checkAuthenticationToken, this._auth)
     : super(const SplashState(SplashStatus.loading));
 
   final HasSession _hasSession;
   final LoginToken _checkAuthenticationToken;
+  final AuthRepository _auth;
 
   Future<void> bootstrap() async {
     emit(const SplashState(SplashStatus.loading));
@@ -34,8 +36,9 @@ class SplashCubit extends Cubit<SplashState> {
       }
 
       emit(const SplashState(SplashStatus.authenticated));
-    } catch (e) {
-      emit(SplashState(SplashStatus.unauthenticated, error: e.toString()));
+    } catch (_) {
+      _auth.resumeSessionInBackground();
+      emit(const SplashState(SplashStatus.authenticated));
     }
   }
 }

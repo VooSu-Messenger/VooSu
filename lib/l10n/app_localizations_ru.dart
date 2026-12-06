@@ -114,8 +114,5 @@ class AppLocalizationsRu extends AppLocalizations {
   String get noMessages => 'Нет сообщений';
 
   @override
-  String get loadEarlier => 'Загрузить раньше';
-
-  @override
   String get messageHint => 'Сообщение';
 }

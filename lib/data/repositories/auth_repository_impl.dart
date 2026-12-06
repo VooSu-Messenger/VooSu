@@ -39,6 +39,9 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<void> close() => _sdk.close();
 
   @override
+  void resumeSessionInBackground() => _sdk.resumeSessionInBackground();
+
+  @override
   Future<void> logout() => _sdk.logout();
 
   Future<void> _ensureConnected({String? authToken}) async {

@@ -14,5 +14,5 @@ abstract class ChatRepository {
 
   Future<bool> loadEarlierMessages(String topicId, {int limit = 50});
 
-  void clearLocal();
+  Future<void> clearLocal();
 }

@@ -3,6 +3,8 @@ import 'package:get_it/get_it.dart';
 import 'package:voosu/core/config/app_config.dart';
 import 'package:voosu/data/data_sources/local/secure_token_storage.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
+import 'package:voosu/data/local/local_message_database.dart';
+import 'package:voosu/data/local/outbox_worker.dart';
 import 'package:voosu/data/repositories/auth_repository_impl.dart';
 import 'package:voosu/data/repositories/chat_repository_impl.dart';
 import 'package:voosu/data/repositories/profile_repository_impl.dart';
@@ -21,7 +23,6 @@ import 'package:voosu/domain/usecases/chat/observe_messages.dart';
 import 'package:voosu/domain/usecases/chat/send_message.dart';
 import 'package:voosu/domain/usecases/chats/observe_chat_list.dart';
 import 'package:voosu/domain/usecases/connection/connect.dart';
-import 'package:voosu/domain/usecases/connection/disconnect.dart';
 import 'package:voosu/domain/usecases/connection/watch_connection.dart';
 import 'package:voosu/domain/usecases/profile/get_profile.dart';
 import 'package:voosu/domain/usecases/profile/update_profile_name.dart';
@@ -37,6 +38,7 @@ final GetIt getIt = GetIt.instance;
 
 Future<void> setupServiceLocator(AppConfig config) async {
   final prefs = await SharedPreferences.getInstance();
+  final db = LocalMessageDatabase();
 
   getIt
     ..registerSingleton<AppConfig>(config)
@@ -48,8 +50,13 @@ Future<void> setupServiceLocator(AppConfig config) async {
         prefs: prefs,
       ),
     )
+    ..registerSingleton<LocalMessageDatabase>(db)
     ..registerLazySingleton<VooSuSdkGateway>(
-      () => VooSuSdkGateway(getIt<AppConfig>()),
+      () => VooSuSdkGateway(getIt<AppConfig>(), getIt<SecureTokenStorage>()),
+    )
+    ..registerLazySingleton<OutboxWorker>(
+      () =>
+          OutboxWorker(getIt<LocalMessageDatabase>(), getIt<VooSuSdkGateway>()),
     )
     ..registerLazySingleton<AuthRepository>(
       () => AuthRepositoryImpl(
@@ -57,7 +64,13 @@ Future<void> setupServiceLocator(AppConfig config) async {
         () => getIt<VooSuSdkGateway>(),
       ),
     )
-    ..registerLazySingleton<ChatRepository>(() => ChatRepositoryImpl(getIt()))
+    ..registerLazySingleton<ChatRepository>(
+      () => ChatRepositoryImpl(
+        getIt(),
+        getIt<LocalMessageDatabase>(),
+        getIt<OutboxWorker>(),
+      ),
+    )
     ..registerLazySingleton<SearchRepository>(
       () => SearchRepositoryImpl(getIt()),
     )
@@ -70,7 +83,6 @@ Future<void> setupServiceLocator(AppConfig config) async {
     ..registerFactory(() => LoginToken(getIt()))
     ..registerFactory(() => Logout(getIt(), getIt(), getIt()))
     ..registerFactory(() => Connect(getIt()))
-    ..registerFactory(() => Disconnect(getIt()))
     ..registerFactory(() => WatchConnection(getIt()))
     ..registerFactory(() => ObserveChatList(getIt()))
     ..registerFactory(() => LoadEarlierMessages(getIt()))

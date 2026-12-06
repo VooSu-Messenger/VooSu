@@ -1,58 +1,254 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:uuid/uuid.dart';
 import 'package:voosu/core/errors/ctrl_messages.dart';
 import 'package:voosu/core/utils/public_name.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
+import 'package:voosu/data/local/local_message_database.dart';
+import 'package:voosu/data/local/outbox_worker.dart';
 import 'package:voosu/domain/entities/chat.dart';
 import 'package:voosu/domain/entities/chat_message.dart';
+import 'package:voosu/domain/entities/connection_status.dart';
+import 'package:voosu/domain/entities/message_delivery_status.dart';
 import 'package:voosu/domain/repositories/chat_repository.dart';
 import 'package:voosu_sdk/voosu_sdk.dart' as sdk;
 
 class ChatRepositoryImpl implements ChatRepository {
-  ChatRepositoryImpl(this._sdk);
+  ChatRepositoryImpl(this._sdk, this._db, this._outbox) {
+    _connectionSub = _sdk.status.listen((status) {
+      if (status == ConnectionStatus.connected) {
+        unawaited(_onReconnected());
+      }
+    });
+  }
 
   final VooSuSdkGateway _sdk;
+  final LocalMessageDatabase _db;
+  final OutboxWorker _outbox;
+  final _uuid = const Uuid();
+
   sdk.Me? _me;
+  StreamSubscription<ConnectionStatus>? _connectionSub;
+  StreamSubscription<dynamic>? _meSubsUpdated;
+  StreamSubscription<dynamic>? _meContactUpdate;
+  bool _bootstrapping = false;
 
   sdk.VooSuSdk get _client => _sdk.client;
 
+  static const int _syncPageSize = 100;
+
+  Future<void> _onReconnected() async {
+    try {
+      await bootstrap();
+      await _outbox.flush();
+    } catch (_) {}
+  }
+
+  int _serverSeqOf(int? seq) {
+    final value = seq ?? 0;
+    return value > 0 && value < kLocalSeqId ? value : 0;
+  }
+
+  Future<int> _targetServerSeq(String topicId) async {
+    final dialog = await _db.dialogById(topicId);
+    final fromDb = _serverSeqOf(dialog?.lastSeq);
+    if (fromDb > 0) return fromDb;
+
+    final me = _me;
+    if (me != null) {
+      for (final c in me.dialogs) {
+        if (c.topic == topicId) {
+          return _serverSeqOf(c.seq);
+        }
+      }
+    }
+    return 0;
+  }
+
+  Future<void> _catchUpKnownTopics() async {
+    if (!_sdk.isConnected) {
+      return;
+    }
+    final dialogs = await _db.allDialogs();
+
+    dialogs.sort((a, b) {
+      final at = a.touched ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bt = b.touched ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return bt.compareTo(at);
+    });
+    for (final d in dialogs) {
+      try {
+        final localMax = await _db.maxServerSeq(d.topicId);
+        final target = await _targetServerSeq(d.topicId);
+        final hasOutbox = await _db
+            .pendingOutbox(topicId: d.topicId)
+            .then((v) => v.isNotEmpty);
+        if (target > localMax || hasOutbox) {
+          await _syncTopic(d.topicId);
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<String> _resolveTopicId(String topicId) async {
+    final topic = _client.getChat(topicId);
+    if (!topic.isOpen) {
+      final ctrl = await topic.open(topic.startMetaQuery().build(), null);
+      if (!CtrlMessages.isSuccess(ctrl.code)) {
+        throw StateError(CtrlMessages.messageFor(ctrl.code));
+      }
+    }
+    final resolved = topic.name ?? topicId;
+    if (resolved != topicId) {
+      await _db.remapTopicId(topicId, resolved);
+    }
+    return resolved;
+  }
+
+  Future<void> _syncTopic(String topicId) async {
+    if (!_sdk.isConnected) return;
+    final resolvedId = await _resolveTopicId(topicId);
+    final topic = _client.getChat(resolvedId);
+
+    await _outbox.flushTopic(resolvedId);
+
+    var target = await _targetServerSeq(resolvedId);
+    if (target <= 0) {
+      target = topic.maxSeq;
+    }
+    if (target <= 0) {
+      final since = await _db.maxServerSeq(resolvedId);
+      await topic.syncFrom(sinceSeq: since, limit: _syncPageSize);
+      await topic.fillGaps(limit: _syncPageSize);
+      await _persistSdkMessages(resolvedId, topic.messages);
+      return;
+    }
+
+    var since = await _db.maxServerSeq(resolvedId);
+    var guard = 0;
+    while (since < target && guard < 10_000) {
+      guard++;
+      final sdkBefore = topic.maxSeq;
+      await topic.syncFrom(sinceSeq: since, limit: _syncPageSize);
+      await topic.fillGaps(limit: _syncPageSize);
+      await _persistSdkMessages(resolvedId, topic.messages);
+
+      final next = await _db.maxServerSeq(resolvedId);
+      final sdkGrew = topic.maxSeq > sdkBefore;
+      final pageShort = topic.maxSeq - sdkBefore < _syncPageSize;
+
+      if (next > since) {
+        since = next;
+      } else if (sdkGrew) {
+        since = topic.maxSeq;
+      } else {
+        break;
+      }
+
+      if (pageShort && since >= target) {
+        break;
+      }
+      if (pageShort && !sdkGrew) {
+        break;
+      }
+    }
+  }
+
+  void _detachMeLive() {
+    _meSubsUpdated?.cancel();
+    _meContactUpdate?.cancel();
+    _meSubsUpdated = null;
+    _meContactUpdate = null;
+  }
+
+  void _attachMeLive(sdk.Me me) {
+    _detachMeLive();
+    void onLive() {
+      unawaited(_persistDialogs(me.dialogs));
+    }
+
+    _meSubsUpdated = me.onSubsUpdated.listen((_) => onLive());
+    _meContactUpdate = me.onContactUpdate.listen((_) => onLive());
+  }
+
+  Future<void> _waitMeContacts(sdk.Me me) async {
+    if (me.dialogs.isNotEmpty) return;
+
+    final ready = Completer<void>();
+    final sub = me.onSubsUpdated.listen((_) {
+      if (!ready.isCompleted) ready.complete();
+    });
+    final poll = Timer.periodic(const Duration(milliseconds: 40), (_) {
+      if (me.dialogs.isNotEmpty && !ready.isCompleted) {
+        ready.complete();
+      }
+    });
+    try {
+      await ready.future.timeout(const Duration(seconds: 3));
+    } on TimeoutException {
+      //
+    } finally {
+      await sub.cancel();
+      poll.cancel();
+    }
+  }
+
   @override
-  void clearLocal() {
+  Future<void> clearLocal() async {
+    _detachMeLive();
     _me = null;
+    _outbox.stop();
+    await _db.clearAll();
+  }
+
+  void dispose() {
+    _connectionSub?.cancel();
+    _detachMeLive();
+    _outbox.stop();
   }
 
   @override
   Future<void> bootstrap() async {
-    if (!_sdk.isConnected) {
-      throw StateError('нет соединения с сервером');
+    if (!_sdk.isConnected || _bootstrapping) {
+      return;
     }
+    _bootstrapping = true;
+    try {
+      final me = _client.getMe();
+      final waiting = _waitMeContacts(me);
+      if (!me.isOpen) {
+        await me.open(me.startMetaQuery().build(), null);
+      }
+      await waiting;
 
-    final me = _client.getMe();
-    if (!me.isOpen) {
-      await me.open(me.startMetaQuery().build(), null);
+      _me = me;
+      await _persistDialogs(me.dialogs);
+      _attachMeLive(me);
+      _outbox.start();
+      await _catchUpKnownTopics();
+    } finally {
+      _bootstrapping = false;
     }
-
-    _me = me;
   }
 
   @override
   Stream<List<Chat>> watchChatList() {
     return Stream<List<Chat>>.multi((controller) async {
-      try {
-        await bootstrap();
-      } catch (e, st) {
-        controller.addError(e, st);
-        return;
+      final subscriptions = <StreamSubscription<dynamic>>[];
+
+      void emitFromDb(List<DialogRow> rows) {
+        if (!controller.isClosed) {
+          controller.add(_mapDialogRows(rows));
+        }
       }
 
-      final me = _me!;
-      void emit() => controller.add(_mapContacts(me.dialogs));
-      emit();
+      subscriptions.add(_db.watchDialogs().listen(emitFromDb));
 
-      final subscriptions = <StreamSubscription<dynamic>>[
-        me.onSubsUpdated.listen((_) => emit()),
-        me.onContactUpdate.listen((_) => emit()),
-      ];
+      try {
+        await bootstrap();
+      } catch (_) {}
+
       controller.onCancel = () {
         for (final sub in subscriptions) {
           sub.cancel();
@@ -63,58 +259,117 @@ class ChatRepositoryImpl implements ChatRepository {
 
   @override
   Future<void> openChat(String topicId) async {
-    final topic = _client.getChat(topicId);
-    if (!topic.isOpen) {
-      final ctrl = await topic.open(topic.startMetaQuery().build(), null);
-      if (!CtrlMessages.isSuccess(ctrl.code)) {
-        throw StateError(CtrlMessages.messageFor(ctrl.code));
-      }
+    if (!_sdk.isConnected) {
+      return;
     }
+    await _syncTopic(topicId);
+    await _markChatRead(topicId);
+  }
 
-    if (topic.messages.isEmpty) {
-      await topic.loadHistory(50, false);
+  Future<void> _markChatRead(String topicId) async {
+    final resolved = _client.getChat(topicId).name ?? topicId;
+    if (_sdk.isConnected) {
+      try {
+        final topic = _client.getChat(resolved);
+        if (topic.isOpen) {
+          topic.noteRead(null);
+        }
+      } catch (_) {}
+    }
+    await _db.markDialogRead(resolved);
+    if (topicId != resolved) {
+      await _db.markDialogRead(topicId);
     }
   }
 
   @override
   Stream<List<ChatMessage>> watchMessages(String topicId) {
     return Stream<List<ChatMessage>>.multi((controller) async {
-      try {
+      final subscriptions = <StreamSubscription<dynamic>>[];
+
+      void emitRows(List<MessageRow> rows) {
+        if (!controller.isClosed) {
+          controller.add(_mapMessageRows(rows));
+        }
+      }
+
+      subscriptions.add(_db.watchMessages(topicId).listen(emitRows));
+
+      StreamSubscription<dynamic>? liveSub;
+
+      Future<void> attachLive() async {
+        await liveSub?.cancel();
+        if (!_sdk.isConnected) return;
         await openChat(topicId);
-      } catch (e, st) {
-        controller.addError(e, st);
-        return;
+        final resolved = _client.getChat(topicId).name ?? topicId;
+        final topic = _client.getChat(resolved);
+        liveSub = topic.onNewMessage.listen((_) {
+          unawaited(_persistSdkMessages(resolved, topic.messages));
+        });
       }
 
-      final topic = _client.getChat(topicId);
-      final userId = _sdk.userId ?? '';
+      try {
+        await attachLive();
+      } catch (_) {}
 
-      void emit() {
-        controller.add(_mapMessages(topic.messages, userId));
-      }
+      subscriptions.add(
+        _sdk.status.listen((status) {
+          if (status == ConnectionStatus.connected) {
+            unawaited(attachLive());
+          }
+        }),
+      );
 
-      emit();
-      final sub = topic.onNewMessage.listen((_) => emit());
-      controller.onCancel = () => sub.cancel();
+      controller.onCancel = () {
+        liveSub?.cancel();
+        for (final sub in subscriptions) {
+          sub.cancel();
+        }
+      };
     });
   }
 
   @override
   Future<void> sendMessage(String topicId, String text) async {
-    var topic = _client.getChat(topicId);
-    if (!topic.isOpen) {
-      await openChat(topicId);
-      topic = _client.getChat(topicId);
-    }
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
 
-    final ctrl = await topic.sendMessage({'text': text.trim()});
-    if (ctrl != null && !CtrlMessages.isSuccess(ctrl.code)) {
-      throw StateError(CtrlMessages.messageFor(ctrl.code));
+    final clientId = _uuid.v4();
+    final localSeq = await _db.nextLocalSeq(topicId);
+    final now = DateTime.now();
+    final fromUserId = _sdk.userId ?? '';
+    final payload = {'text': trimmed};
+    final payloadJson = jsonEncode(payload);
+
+    await _db.insertQueuedMessage(
+      clientId: clientId,
+      topicId: topicId,
+      seq: localSeq,
+      text: trimmed,
+      fromUserId: fromUserId,
+      sentAt: now,
+      payloadJson: payloadJson,
+    );
+
+    await _db.updateDialogPreview(
+      topicId: topicId,
+      preview: trimmed,
+      isMine: true,
+      seq: localSeq,
+      touched: now,
+    );
+
+    if (_sdk.isConnected) {
+      await _outbox.flush();
     }
   }
 
   @override
   Future<bool> loadEarlierMessages(String topicId, {int limit = 50}) async {
+    if (!_sdk.isConnected) {
+      return false;
+    }
+
     var topic = _client.getChat(topicId);
     if (!topic.isOpen) {
       await openChat(topicId);
@@ -126,54 +381,155 @@ class ChatRepositoryImpl implements ChatRepository {
     }
 
     await topic.loadHistory(limit, false);
+    await _persistSdkMessages(topicId, topic.messages);
     return !topic.noEarlierMsgs;
   }
 
-  List<Chat> _mapContacts(List<sdk.Dialog> contacts) {
-    final chats = <Chat>[];
+  Future<void> _persistDialogs(List<sdk.Dialog> contacts) async {
+    final userId = _sdk.userId ?? '';
     for (final c in contacts) {
       final topicId = c.topic;
       if (topicId == null || topicId.isEmpty) continue;
-      chats.add(
-        Chat(
-          id: topicId,
-          title: _topicTitle(topicId, c.public),
-          updated: c.touched ?? c.updated,
-          lastSeq: c.seq,
-        ),
+
+      final title = _topicTitle(topicId, c.public);
+      final existing = await _db.dialogById(topicId);
+      final serverSeq = _serverSeqOf(c.seq);
+      final priorServerSeq = _serverSeqOf(existing?.lastSeq);
+      final mergedSeq = serverSeq > priorServerSeq ? serverSeq : priorServerSeq;
+
+      final top = c.lastMessage;
+      String? serverPreview = c.lastMessagePreview;
+      var serverIsMine = false;
+      var acceptTop = false;
+      if (top != null) {
+        final topSeq = top.seq ?? 0;
+        acceptTop =
+            topSeq > 0 && topSeq < kLocalSeqId && topSeq >= priorServerSeq;
+        if (acceptTop) {
+          final text = _messageText(top.content);
+          final from = top.from ?? '';
+          serverIsMine = from == userId;
+          serverPreview ??= text.isEmpty ? null : text;
+          await _db.upsertServerMessage(
+            clientId: '$topicId:$topSeq',
+            topicId: topicId,
+            seq: topSeq,
+            text: text,
+            fromUserId: from,
+            isMine: serverIsMine,
+            sentAt: top.ts,
+          );
+        }
+      }
+
+      final useServerPreview =
+          acceptTop &&
+          serverPreview != null &&
+          serverPreview.isNotEmpty &&
+          (existing == null ||
+              existing.lastPreview.isEmpty ||
+              serverSeq >= priorServerSeq);
+
+      final unread = c.unread;
+      await _db.upsertDialog(
+        topicId: topicId,
+        title: title,
+        touched: c.touched ?? c.updated ?? existing?.touched,
+        lastSeq: mergedSeq == 0 ? existing?.lastSeq : mergedSeq,
+        lastPreview: useServerPreview ? serverPreview : existing?.lastPreview,
+        lastFromMine: useServerPreview ? serverIsMine : existing?.lastFromMine,
+        unread: unread,
       );
     }
+  }
+
+  Future<void> _persistSdkMessages(
+    String topicId,
+    List<sdk.DataMessage> messages,
+  ) async {
+    final userId = _sdk.userId ?? '';
+    for (final m in messages) {
+      if (m.content == null || m.seq == null || (m.hi != null && m.hi != 0)) {
+        continue;
+      }
+      if (m.seq! >= kLocalSeqId) continue;
+
+      final text = _messageText(m.content);
+      final from = m.from ?? '';
+      final isMine = from == userId;
+
+      if (isMine) {
+        await _db.reconcileOwnServerMessage(
+          topicId: topicId,
+          serverSeq: m.seq!,
+          text: text,
+          fromUserId: from,
+          sentAt: m.ts,
+        );
+      } else {
+        await _db.upsertServerMessage(
+          clientId: '$topicId:${m.seq}',
+          topicId: topicId,
+          seq: m.seq!,
+          text: text,
+          fromUserId: from,
+          isMine: false,
+          sentAt: m.ts,
+        );
+      }
+    }
+
+    await _refreshPreview(topicId);
+  }
+
+  Future<void> _refreshPreview(String topicId) async {
+    final last = await _db.latestMessage(topicId);
+    if (last == null) return;
+    final existing = await _db.dialogById(topicId);
+    await _db.updateDialogPreview(
+      topicId: topicId,
+      preview: last.body,
+      isMine: last.isMine,
+      seq: last.seq,
+      touched: last.sentAt ?? existing?.touched ?? DateTime.now(),
+      title: existing?.title,
+    );
+  }
+
+  List<Chat> _mapDialogRows(List<DialogRow> rows) {
+    final chats = rows
+        .map(
+          (r) => Chat(
+            id: r.topicId,
+            title: r.title.isNotEmpty ? r.title : r.topicId,
+            touched: r.touched,
+            lastMessagePreview: r.lastPreview.isEmpty ? null : r.lastPreview,
+            unread: r.unread < 0 ? 0 : r.unread,
+          ),
+        )
+        .toList();
     chats.sort((a, b) {
-      final at = a.updated ?? DateTime.fromMillisecondsSinceEpoch(0);
-      final bt = b.updated ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final at = a.touched ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bt = b.touched ?? DateTime.fromMillisecondsSinceEpoch(0);
       return bt.compareTo(at);
     });
-
     return chats;
   }
 
-  List<ChatMessage> _mapMessages(
-    List<sdk.DataMessage> messages,
-    String userId,
-  ) {
-    return messages
-        .where(
-          (m) =>
-              m.content != null && m.seq != null && (m.hi == null || m.hi == 0),
+  List<ChatMessage> _mapMessageRows(List<MessageRow> rows) {
+    return rows
+        .map(
+          (m) => ChatMessage(
+            seq: m.seq,
+            text: m.body,
+            fromUserId: m.fromUserId,
+            isMine: m.isMine,
+            sentAt: m.sentAt,
+            clientId: m.clientId,
+            status: MessageDeliveryStatusX.fromWire(m.status),
+          ),
         )
-        .map((m) {
-          final text = _messageText(m.content);
-          final from = m.from ?? '';
-          return ChatMessage(
-            seq: m.seq!,
-            text: text,
-            fromUserId: from,
-            isMine: from == userId,
-            sentAt: m.ts,
-          );
-        })
-        .toList()
-      ..sort((a, b) => a.seq.compareTo(b.seq));
+        .toList();
   }
 
   String _topicTitle(String topicId, dynamic public) {

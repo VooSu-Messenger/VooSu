@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/core/theme/app_theme.dart';
+import 'package:voosu/domain/repositories/auth_repository.dart';
 import 'package:voosu/domain/usecases/auth/has_session.dart';
 import 'package:voosu/domain/usecases/auth/login_token.dart';
 import 'package:voosu/presentation/screens/splash/splash_cubit.dart';
@@ -14,8 +15,11 @@ class SplashScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) =>
-          SplashCubit(getIt<HasSession>(), getIt<LoginToken>())..bootstrap(),
+      create: (_) => SplashCubit(
+        getIt<HasSession>(),
+        getIt<LoginToken>(),
+        getIt<AuthRepository>(),
+      )..bootstrap(),
       child: BlocListener<SplashCubit, SplashState>(
         listener: (context, state) {
           if (state.status == SplashStatus.loading) {

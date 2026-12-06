@@ -2,12 +2,14 @@ class Chat {
   const Chat({
     required this.id,
     required this.title,
-    this.updated,
-    this.lastSeq,
+    this.touched,
+    this.lastMessagePreview,
+    this.unread = 0,
   });
 
   final String id;
   final String title;
-  final DateTime? updated;
-  final int? lastSeq;
+  final DateTime? touched;
+  final String? lastMessagePreview;
+  final int unread;
 }

@@ -19,6 +19,9 @@ abstract class AuthRepository {
 
   Future<void> close();
 
+  /// Холодный старт офлайн: фоновый retry WS по сохранённому token
+  void resumeSessionInBackground();
+
   // Выход: закрыть соединение и сбросить локальные данные SDK
   Future<void> logout();
 
