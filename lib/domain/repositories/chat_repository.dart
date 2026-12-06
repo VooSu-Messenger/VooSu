@@ -1,5 +1,6 @@
 import 'package:voosu/domain/entities/chat.dart';
 import 'package:voosu/domain/entities/chat_message.dart';
+import 'package:voosu/domain/entities/group_member.dart';
 
 abstract class ChatRepository {
   Future<void> bootstrap();
@@ -11,6 +12,14 @@ abstract class ChatRepository {
   Future<String> createGroupChat(String title);
 
   Future<void> leaveChat(String topicId);
+
+  Future<List<GroupMember>> listGroupMembers(String topicId);
+
+  Future<void> inviteToGroup(String topicId, String userId);
+
+  Future<void> kickGroupMember(String topicId, String userId);
+
+  Future<void> deleteGroup(String topicId);
 
   Stream<List<ChatMessage>> watchMessages(String topicId);
 

@@ -83,6 +83,32 @@ class AppLocalizationsRu extends AppLocalizations {
   String get leaveGroupConfirm => 'Выйти из этой группы?';
 
   @override
+  String get groupInfo => 'Участники';
+
+  @override
+  String get inviteMember => 'Пригласить';
+
+  @override
+  String get kickMember => 'Исключить';
+
+  @override
+  String kickMemberConfirm(String name) {
+    return 'Исключить $name из группы?';
+  }
+
+  @override
+  String get deleteGroup => 'Удалить группу';
+
+  @override
+  String get deleteGroupConfirm => 'Удалить группу для всех участников?';
+
+  @override
+  String get owner => 'Владелец';
+
+  @override
+  String get you => 'Вы';
+
+  @override
   String get enterQuery => 'Введите запрос';
 
   @override

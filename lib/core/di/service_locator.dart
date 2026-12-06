@@ -18,7 +18,11 @@ import 'package:voosu/domain/usecases/auth/login_token.dart';
 import 'package:voosu/domain/usecases/auth/logout.dart';
 import 'package:voosu/domain/usecases/auth/request_email_code.dart';
 import 'package:voosu/domain/usecases/auth/verify_email_code.dart';
+import 'package:voosu/domain/usecases/chat/delete_group.dart';
+import 'package:voosu/domain/usecases/chat/invite_to_group.dart';
+import 'package:voosu/domain/usecases/chat/kick_group_member.dart';
 import 'package:voosu/domain/usecases/chat/leave_chat.dart';
+import 'package:voosu/domain/usecases/chat/list_group_members.dart';
 import 'package:voosu/domain/usecases/chat/load_earlier_messages.dart';
 import 'package:voosu/domain/usecases/chat/observe_messages.dart';
 import 'package:voosu/domain/usecases/chat/send_message.dart';
@@ -32,6 +36,7 @@ import 'package:voosu/domain/usecases/profile/update_username.dart';
 import 'package:voosu/domain/usecases/search/search_contacts.dart';
 import 'package:voosu/presentation/screens/chat/chat_cubit.dart';
 import 'package:voosu/presentation/screens/chats/chats_cubit.dart';
+import 'package:voosu/presentation/screens/group/group_info_cubit.dart';
 import 'package:voosu/presentation/screens/search/search_cubit.dart';
 import 'package:voosu/presentation/screens/settings/settings_cubit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -89,6 +94,10 @@ Future<void> setupServiceLocator(AppConfig config) async {
     ..registerFactory(() => ObserveChatList(getIt()))
     ..registerFactory(() => CreateGroupChat(getIt()))
     ..registerFactory(() => LeaveChat(getIt()))
+    ..registerFactory(() => ListGroupMembers(getIt()))
+    ..registerFactory(() => InviteToGroup(getIt()))
+    ..registerFactory(() => KickGroupMember(getIt()))
+    ..registerFactory(() => DeleteGroup(getIt()))
     ..registerFactory(() => LoadEarlierMessages(getIt()))
     ..registerFactory(() => ObserveMessages(getIt()))
     ..registerFactory(() => SendMessage(getIt()))
@@ -101,5 +110,16 @@ Future<void> setupServiceLocator(AppConfig config) async {
     ..registerFactory(() => SettingsCubit(getIt(), getIt(), getIt()))
     ..registerFactoryParam<ChatCubit, String, void>(
       (topicId, _) => ChatCubit(topicId, getIt(), getIt(), getIt(), getIt()),
+    )
+    ..registerFactoryParam<GroupInfoCubit, String, void>(
+      (topicId, _) => GroupInfoCubit(
+        topicId,
+        getIt<VooSuSdkGateway>().userId,
+        getIt(),
+        getIt(),
+        getIt(),
+        getIt(),
+        getIt(),
+      ),
     );
 }

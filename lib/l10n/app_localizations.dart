@@ -232,6 +232,54 @@ abstract class AppLocalizations {
   /// **'Выйти из этой группы?'**
   String get leaveGroupConfirm;
 
+  /// No description provided for @groupInfo.
+  ///
+  /// In ru, this message translates to:
+  /// **'Участники'**
+  String get groupInfo;
+
+  /// No description provided for @inviteMember.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пригласить'**
+  String get inviteMember;
+
+  /// No description provided for @kickMember.
+  ///
+  /// In ru, this message translates to:
+  /// **'Исключить'**
+  String get kickMember;
+
+  /// No description provided for @kickMemberConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Исключить {name} из группы?'**
+  String kickMemberConfirm(String name);
+
+  /// No description provided for @deleteGroup.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить группу'**
+  String get deleteGroup;
+
+  /// No description provided for @deleteGroupConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить группу для всех участников?'**
+  String get deleteGroupConfirm;
+
+  /// No description provided for @owner.
+  ///
+  /// In ru, this message translates to:
+  /// **'Владелец'**
+  String get owner;
+
+  /// No description provided for @you.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вы'**
+  String get you;
+
   /// No description provided for @enterQuery.
   ///
   /// In ru, this message translates to:

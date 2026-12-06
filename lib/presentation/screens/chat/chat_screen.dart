@@ -65,30 +65,6 @@ class _ChatScreenState extends State<ChatScreen> {
     return '$h:$m';
   }
 
-  Future<void> _leave(BuildContext context) async {
-    final l10n = context.l10n;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.leaveGroup),
-        content: Text(l10n.leaveGroupConfirm),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.leaveGroup),
-          ),
-        ],
-      ),
-    );
-    if (ok == true && context.mounted) {
-      await context.read<ChatCubit>().leave();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -108,23 +84,13 @@ class _ChatScreenState extends State<ChatScreen> {
           title: widget.title,
           actions: isGroup
               ? [
-                  BlocBuilder<ChatCubit, ChatState>(
-                    buildWhen: (prev, next) => prev.leaving != next.leaving,
-                    builder: (context, state) {
-                      return IconButton(
-                        tooltip: l10n.leaveGroup,
-                        onPressed: state.leaving ? null : () => _leave(context),
-                        icon: state.leaving
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.logout),
-                      );
-                    },
+                  IconButton(
+                    tooltip: l10n.groupInfo,
+                    onPressed: () => context.push(
+                      '/chat/${Uri.encodeComponent(widget.topicId)}/info'
+                      '?title=${Uri.encodeComponent(widget.title)}',
+                    ),
+                    icon: const Icon(Icons.group),
                   ),
                 ]
               : null,

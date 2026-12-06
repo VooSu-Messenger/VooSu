@@ -10,6 +10,7 @@ import 'package:voosu/data/local/outbox_worker.dart';
 import 'package:voosu/domain/entities/chat.dart';
 import 'package:voosu/domain/entities/chat_message.dart';
 import 'package:voosu/domain/entities/connection_status.dart';
+import 'package:voosu/domain/entities/group_member.dart';
 import 'package:voosu/domain/entities/message_delivery_status.dart';
 import 'package:voosu/domain/repositories/chat_repository.dart';
 import 'package:voosu_sdk/voosu_sdk.dart' as sdk;
@@ -169,7 +170,16 @@ class ChatRepositoryImpl implements ChatRepository {
     }
 
     _meSubsUpdated = me.onSubsUpdated.listen((_) => onLive());
-    _meContactUpdate = me.onContactUpdate.listen((_) => onLive());
+    _meContactUpdate = me.onContactUpdate.listen((event) {
+      if (event.what == 'gone') {
+        final topicId = event.contact.topic;
+        if (topicId != null && topicId.isNotEmpty) {
+          unawaited(_db.deleteDialogAndMessages(topicId));
+        }
+        return;
+      }
+      onLive();
+    });
   }
 
   Future<void> _waitMeContacts(sdk.Me me) async {
@@ -311,6 +321,99 @@ class ChatRepositoryImpl implements ChatRepository {
         }
       } catch (_) {}
     }
+    await _db.deleteDialogAndMessages(resolved);
+    if (topicId != resolved) {
+      await _db.deleteDialogAndMessages(topicId);
+    }
+  }
+
+  Future<sdk.Chat> _ensureGroupOpen(String topicId) async {
+    if (!_sdk.isConnected) {
+      throw StateError('offline');
+    }
+    final topic = _client.getChat(topicId);
+    if (!topic.isOpen) {
+      final ctrl = await topic.open(topic.startMetaQuery().build(), null);
+      if (!CtrlMessages.isSuccess(ctrl.code)) {
+        throw StateError(CtrlMessages.messageFor(ctrl.code));
+      }
+    }
+    return topic;
+  }
+
+  int? _ctrlCode(dynamic response) {
+    if (response is sdk.CtrlMessage) {
+      return response.code;
+    }
+    return null;
+  }
+
+  @override
+  Future<List<GroupMember>> listGroupMembers(String topicId) async {
+    final topic = await _ensureGroupOpen(topicId);
+    final ctrl = await topic.getMeta(
+      topic.startMetaQuery().withLaterSub(100).build(),
+    );
+    final code = _ctrlCode(ctrl);
+    if (!CtrlMessages.isSuccess(code)) {
+      throw StateError(CtrlMessages.messageFor(code));
+    }
+
+    final members = <GroupMember>[];
+    for (final entry in topic.subscribers.entries) {
+      final userId = entry.key;
+      final dialog = entry.value;
+      if (userId.isEmpty) continue;
+      final public = dialog.public;
+      String? username;
+      if (public is Map) {
+        final un = public['un']?.toString().trim();
+        if (un != null && un.isNotEmpty) username = un;
+      }
+      final mode = dialog.acs?.jsonHelper()['mode'] ?? '';
+      members.add(
+        GroupMember(
+          userId: userId,
+          title: titleFromPublic(public, fallback: userId),
+          acsMode: mode,
+          username: username,
+        ),
+      );
+    }
+    members.sort((a, b) {
+      final roleCmp = (b.isOwner ? 1 : 0).compareTo(a.isOwner ? 1 : 0);
+      if (roleCmp != 0) return roleCmp;
+      return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    });
+    return members;
+  }
+
+  @override
+  Future<void> inviteToGroup(String topicId, String userId) async {
+    final topic = await _ensureGroupOpen(topicId);
+    final ctrl = await topic.invite(userId, 'JRWP');
+    if (!CtrlMessages.isSuccess(ctrl.code)) {
+      throw StateError(CtrlMessages.messageFor(ctrl.code));
+    }
+  }
+
+  @override
+  Future<void> kickGroupMember(String topicId, String userId) async {
+    await _ensureGroupOpen(topicId);
+    final code = _ctrlCode(await _client.removeChatMember(topicId, userId));
+    if (!CtrlMessages.isSuccess(code)) {
+      throw StateError(CtrlMessages.messageFor(code));
+    }
+  }
+
+  @override
+  Future<void> deleteGroup(String topicId) async {
+    await _ensureGroupOpen(topicId);
+    final code = _ctrlCode(await _client.deleteChat(topicId, true));
+    if (!CtrlMessages.isSuccess(code)) {
+      throw StateError(CtrlMessages.messageFor(code));
+    }
+    final resolved = _client.getChat(topicId).name ?? topicId;
     await _db.deleteDialogAndMessages(resolved);
     if (topicId != resolved) {
       await _db.deleteDialogAndMessages(topicId);

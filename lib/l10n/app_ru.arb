@@ -37,6 +37,21 @@
   "create": "Создать",
   "leaveGroup": "Выйти из группы",
   "leaveGroupConfirm": "Выйти из этой группы?",
+  "groupInfo": "Участники",
+  "inviteMember": "Пригласить",
+  "kickMember": "Исключить",
+  "kickMemberConfirm": "Исключить {name} из группы?",
+  "@kickMemberConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteGroup": "Удалить группу",
+  "deleteGroupConfirm": "Удалить группу для всех участников?",
+  "owner": "Владелец",
+  "you": "Вы",
   "enterQuery": "Введите запрос",
   "nothingFound": "Ничего не найдено",
   "nameAndSurname": "Имя и фамилия",
