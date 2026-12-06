@@ -80,10 +80,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get nameVisibilityHint => 'Как вас видят в чатах и поиске';
 
   @override
-  String get firstName => 'Имя';
+  String get name => 'Имя';
 
   @override
-  String get lastName => 'Фамилия';
+  String get surname => 'Фамилия';
 
   @override
   String get saveName => 'Сохранить имя';

@@ -1,27 +1,19 @@
 class User {
-  const User({
-    required this.id,
-    this.firstName,
-    this.lastName,
-    this.username,
-    this.email,
-  });
+  const User({required this.id, this.name, this.surname, this.username});
 
   final String id;
-  final String? firstName;
-  final String? lastName;
+  final String? name;
+  final String? surname;
   final String? username;
-  final String? email;
 
-  String? get displayName {
+  String get displayName {
     final parts = <String>[
-      if (firstName != null && firstName!.trim().isNotEmpty) firstName!.trim(),
-      if (lastName != null && lastName!.trim().isNotEmpty) lastName!.trim(),
+      if (name != null && name!.trim().isNotEmpty) name!.trim(),
+      if (surname != null && surname!.trim().isNotEmpty) surname!.trim(),
     ];
-    if (parts.isEmpty) {
-      return null;
-    }
-
-    return parts.join(' ');
+    if (parts.isNotEmpty) return parts.join(' ');
+    if (username != null && username!.trim().isNotEmpty)
+      return username!.trim();
+    return id;
   }
 }

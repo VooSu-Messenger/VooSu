@@ -6,7 +6,7 @@ class UpdateProfileName {
 
   final ProfileRepository _profile;
 
-  Future<User> call({required String firstName, required String lastName}) {
-    return _profile.updateProfileName(firstName: firstName, lastName: lastName);
+  Future<User> call({required String name, required String surname}) {
+    return _profile.updateProfileName(name: name, surname: surname);
   }
 }

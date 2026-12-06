@@ -226,17 +226,17 @@ abstract class AppLocalizations {
   /// **'Как вас видят в чатах и поиске'**
   String get nameVisibilityHint;
 
-  /// No description provided for @firstName.
+  /// No description provided for @name.
   ///
   /// In ru, this message translates to:
   /// **'Имя'**
-  String get firstName;
+  String get name;
 
-  /// No description provided for @lastName.
+  /// No description provided for @surname.
   ///
   /// In ru, this message translates to:
   /// **'Фамилия'**
-  String get lastName;
+  String get surname;
 
   /// No description provided for @saveName.
   ///

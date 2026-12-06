@@ -7,8 +7,8 @@ enum SettingsSaveKind { none, name, username }
 
 class SettingsState {
   const SettingsState({
-    this.firstName = '',
-    this.lastName = '',
+    this.name = '',
+    this.surname = '',
     this.username = '',
     this.userId,
     this.loading = true,
@@ -18,8 +18,8 @@ class SettingsState {
     this.error,
   });
 
-  final String firstName;
-  final String lastName;
+  final String name;
+  final String surname;
   final String username;
   final String? userId;
   final bool loading;
@@ -29,8 +29,8 @@ class SettingsState {
   final String? error;
 
   SettingsState copyWith({
-    String? firstName,
-    String? lastName,
+    String? name,
+    String? surname,
     String? username,
     String? userId,
     bool? loading,
@@ -42,8 +42,8 @@ class SettingsState {
     bool clearSaved = false,
   }) {
     return SettingsState(
-      firstName: firstName ?? this.firstName,
-      lastName: lastName ?? this.lastName,
+      name: name ?? this.name,
+      surname: surname ?? this.surname,
       username: username ?? this.username,
       userId: userId ?? this.userId,
       loading: loading ?? this.loading,
@@ -72,8 +72,8 @@ class SettingsCubit extends Cubit<SettingsState> {
       emit(
         state.copyWith(
           loading: false,
-          firstName: user.firstName ?? '',
-          lastName: user.lastName ?? '',
+          name: user.name ?? '',
+          surname: user.surname ?? '',
           username: user.username ?? '',
           userId: user.id,
         ),
@@ -83,22 +83,19 @@ class SettingsCubit extends Cubit<SettingsState> {
     }
   }
 
-  Future<void> saveName(String firstName, String lastName) async {
+  Future<void> saveName(String name, String surname) async {
     if (state.savingName || state.savingUsername) {
       return;
     }
     emit(state.copyWith(savingName: true, clearError: true, clearSaved: true));
     try {
-      final user = await _updateProfileName(
-        firstName: firstName,
-        lastName: lastName,
-      );
+      final user = await _updateProfileName(name: name, surname: surname);
       emit(
         state.copyWith(
           savingName: false,
           savedKind: SettingsSaveKind.name,
-          firstName: user.firstName ?? firstName.trim(),
-          lastName: user.lastName ?? lastName.trim(),
+          name: user.name ?? name.trim(),
+          surname: user.surname ?? surname.trim(),
           username: user.username ?? state.username,
           userId: user.id,
         ),
@@ -121,8 +118,8 @@ class SettingsCubit extends Cubit<SettingsState> {
         state.copyWith(
           savingUsername: false,
           savedKind: SettingsSaveKind.username,
-          firstName: user.firstName ?? state.firstName,
-          lastName: user.lastName ?? state.lastName,
+          name: user.name ?? state.name,
+          surname: user.surname ?? state.surname,
           username: user.username ?? username.trim().toLowerCase(),
           userId: user.id,
         ),

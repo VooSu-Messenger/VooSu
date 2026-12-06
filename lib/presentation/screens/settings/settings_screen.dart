@@ -14,14 +14,14 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  final _firstName = TextEditingController();
-  final _lastName = TextEditingController();
+  final _name = TextEditingController();
+  final _surname = TextEditingController();
   final _username = TextEditingController();
 
   @override
   void dispose() {
-    _firstName.dispose();
-    _lastName.dispose();
+    _name.dispose();
+    _surname.dispose();
     _username.dispose();
     super.dispose();
   }
@@ -38,8 +38,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             (prev.loading && !next.loading && next.error == null),
         listener: (context, state) {
           if (!state.loading && state.error == null) {
-            _firstName.text = state.firstName;
-            _lastName.text = state.lastName;
+            _name.text = state.name;
+            _surname.text = state.surname;
             _username.text = state.username;
           }
           if (state.savedKind != SettingsSaveKind.none && mounted) {
@@ -87,25 +87,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       const SizedBox(height: 16),
                       TextField(
-                        controller: _firstName,
+                        controller: _name,
                         enabled: !busy,
                         textInputAction: TextInputAction.next,
                         textCapitalization: TextCapitalization.words,
                         maxLength: 64,
                         decoration: InputDecoration(
-                          labelText: l10n.firstName,
+                          labelText: l10n.name,
                           counterText: '',
                         ),
                       ),
                       const SizedBox(height: 12),
                       TextField(
-                        controller: _lastName,
+                        controller: _surname,
                         enabled: !busy,
                         textInputAction: TextInputAction.done,
                         textCapitalization: TextCapitalization.words,
                         maxLength: 64,
                         decoration: InputDecoration(
-                          labelText: l10n.lastName,
+                          labelText: l10n.surname,
                           counterText: '',
                         ),
                         onSubmitted: (_) => _saveName(context),
@@ -190,7 +190,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _saveName(BuildContext context) {
-    context.read<SettingsCubit>().saveName(_firstName.text, _lastName.text);
+    context.read<SettingsCubit>().saveName(_name.text, _surname.text);
   }
 
   void _saveUsername(BuildContext context) {

@@ -89,12 +89,7 @@ class AuthRepositoryImpl implements AuthRepository {
     final session = Session(token: token, userId: userId, email: email);
     await saveSession(session);
     return (
-      user: User(
-        id: userId,
-        email: email,
-        firstName: _defaultUsername(email),
-        lastName: null,
-      ),
+      user: User(id: userId, name: _defaultUsername(email), surname: null),
       session: session,
     );
   }

@@ -34,11 +34,11 @@ class ProfileRepositoryImpl implements ProfileRepository {
 
   @override
   Future<User> updateProfileName({
-    required String firstName,
-    required String lastName,
+    required String name,
+    required String surname,
   }) async {
-    final fn = firstName.trim();
-    final ln = lastName.trim();
+    final fn = name.trim();
+    final ln = surname.trim();
     if (fn.isEmpty) {
       throw StateError('Введите имя');
     }
@@ -86,8 +86,8 @@ class ProfileRepositoryImpl implements ProfileRepository {
     final public = me.public;
     return User(
       id: _sdk.userId ?? '',
-      firstName: _field(public, 'fn'),
-      lastName: _field(public, 'ln'),
+      name: _field(public, 'fn'),
+      surname: _field(public, 'ln'),
       username: _field(public, 'un'),
     );
   }
