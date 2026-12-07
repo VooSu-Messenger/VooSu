@@ -5,6 +5,7 @@ class Chat {
     this.touched,
     this.lastMessagePreview,
     this.unread = 0,
+    this.online = false,
   });
 
   final String id;
@@ -12,4 +13,5 @@ class Chat {
   final DateTime? touched;
   final String? lastMessagePreview;
   final int unread;
+  final bool online;
 }

@@ -34,6 +34,8 @@ class ChatRepositoryImpl implements ChatRepository {
   StreamSubscription<dynamic>? _meSubsUpdated;
   StreamSubscription<dynamic>? _meContactUpdate;
   bool _bootstrapping = false;
+  final Map<String, bool> _onlineByTopic = {};
+  final StreamController<void> _onlineTick = StreamController<void>.broadcast();
 
   sdk.VooSuSdk get _client => _sdk.client;
 
@@ -163,19 +165,52 @@ class ChatRepositoryImpl implements ChatRepository {
     _meContactUpdate = null;
   }
 
+  void _syncOnlineFromMe(sdk.Me me) {
+    for (final d in me.dialogs) {
+      final topicId = d.topic;
+      if (topicId == null || topicId.isEmpty || topicId.startsWith('grp')) {
+        continue;
+      }
+      _setOnline(topicId, d.online == true);
+    }
+  }
+
+  void _setOnline(String topicId, bool online) {
+    if (_onlineByTopic[topicId] == online) {
+      return;
+    }
+    _onlineByTopic[topicId] = online;
+    if (!_onlineTick.isClosed) {
+      _onlineTick.add(null);
+    }
+  }
+
   void _attachMeLive(sdk.Me me) {
     _detachMeLive();
     void onLive() {
       unawaited(_persistDialogs(me.dialogs));
     }
 
-    _meSubsUpdated = me.onSubsUpdated.listen((_) => onLive());
+    _meSubsUpdated = me.onSubsUpdated.listen((_) {
+      _syncOnlineFromMe(me);
+      onLive();
+    });
     _meContactUpdate = me.onContactUpdate.listen((event) {
+      final topicId = event.contact.topic;
       if (event.what == 'gone') {
-        final topicId = event.contact.topic;
         if (topicId != null && topicId.isNotEmpty) {
+          _onlineByTopic.remove(topicId);
+          if (!_onlineTick.isClosed) {
+            _onlineTick.add(null);
+          }
           unawaited(_db.deleteDialogAndMessages(topicId));
         }
+        return;
+      }
+      if ((event.what == 'on' || event.what == 'off') &&
+          topicId != null &&
+          topicId.isNotEmpty) {
+        _setOnline(topicId, event.what == 'on');
         return;
       }
       onLive();
@@ -208,6 +243,7 @@ class ChatRepositoryImpl implements ChatRepository {
   Future<void> clearLocal() async {
     _detachMeLive();
     _me = null;
+    _onlineByTopic.clear();
     _outbox.stop();
     await _db.clearAll();
   }
@@ -216,6 +252,7 @@ class ChatRepositoryImpl implements ChatRepository {
     _connectionSub?.cancel();
     _detachMeLive();
     _outbox.stop();
+    _onlineTick.close();
   }
 
   @override
@@ -234,6 +271,7 @@ class ChatRepositoryImpl implements ChatRepository {
 
       _me = me;
       await _persistDialogs(me.dialogs);
+      _syncOnlineFromMe(me);
       _attachMeLive(me);
       _outbox.start();
       await _catchUpKnownTopics();
@@ -246,14 +284,23 @@ class ChatRepositoryImpl implements ChatRepository {
   Stream<List<Chat>> watchChatList() {
     return Stream<List<Chat>>.multi((controller) async {
       final subscriptions = <StreamSubscription<dynamic>>[];
+      List<DialogRow> lastRows = const [];
 
       void emitFromDb(List<DialogRow> rows) {
+        lastRows = rows;
         if (!controller.isClosed) {
           controller.add(_mapDialogRows(rows));
         }
       }
 
       subscriptions.add(_db.watchDialogs().listen(emitFromDb));
+      subscriptions.add(
+        _onlineTick.stream.listen((_) {
+          if (!controller.isClosed) {
+            controller.add(_mapDialogRows(lastRows));
+          }
+        }),
+      );
 
       try {
         await bootstrap();
@@ -659,6 +706,8 @@ class ChatRepositoryImpl implements ChatRepository {
             touched: r.touched,
             lastMessagePreview: r.lastPreview.isEmpty ? null : r.lastPreview,
             unread: r.unread < 0 ? 0 : r.unread,
+            online: !r.topicId.startsWith('grp') &&
+                (_onlineByTopic[r.topicId] == true),
           ),
         )
         .toList();

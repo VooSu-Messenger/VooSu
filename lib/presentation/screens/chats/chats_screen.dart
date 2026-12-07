@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/l10n/context_l10n.dart';
+import 'package:voosu/core/theme/app_theme.dart';
 import 'package:voosu/presentation/screens/chats/chats_cubit.dart';
 import 'package:voosu/presentation/widgets/app_scaffold.dart';
 
@@ -185,8 +186,31 @@ class ChatsScreen extends StatelessWidget {
                               final unread = chat.unread;
                               final isGroup = chat.id.startsWith('grp');
                               return ListTile(
-                                leading: Icon(
-                                  isGroup ? Icons.group : Icons.person,
+                                leading: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    Icon(
+                                      isGroup ? Icons.group : Icons.person,
+                                    ),
+                                    if (!isGroup && chat.online)
+                                      Positioned(
+                                        right: -1,
+                                        bottom: -1,
+                                        child: Container(
+                                          width: 10,
+                                          height: 10,
+                                          decoration: BoxDecoration(
+                                            color: AppColors.online,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: Theme.of(context)
+                                                  .scaffoldBackgroundColor,
+                                              width: 1.5,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                                 title: Text(chat.title),
                                 subtitle: preview == null || preview.isEmpty
