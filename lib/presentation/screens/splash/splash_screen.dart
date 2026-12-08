@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/core/theme/app_theme.dart';
+import 'package:voosu/data/push/push_notification_service.dart';
 import 'package:voosu/domain/repositories/auth_repository.dart';
 import 'package:voosu/domain/usecases/auth/has_session.dart';
 import 'package:voosu/domain/usecases/auth/login_token.dart';
@@ -34,6 +37,7 @@ class SplashScreen extends StatelessWidget {
           }
 
           if (state.status == SplashStatus.authenticated) {
+            unawaited(getIt<PushNotificationService>().start());
             context.go('/home');
           } else {
             context.go('/login');

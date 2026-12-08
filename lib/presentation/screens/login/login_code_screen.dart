@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/core/theme/app_theme.dart';
+import 'package:voosu/data/push/push_notification_service.dart';
 import 'package:voosu/presentation/screens/login/auth_cubit.dart';
 import 'package:voosu/presentation/screens/login/login_widgets.dart';
 
@@ -51,6 +55,7 @@ class _LoginCodeScreenState extends State<LoginCodeScreen> {
             prev.userId != next.userId && next.userId != null,
         listener: (context, state) {
           if (state.userId != null) {
+            unawaited(getIt<PushNotificationService>().start());
             context.go('/home');
           }
         },

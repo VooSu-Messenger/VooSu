@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "77852320057",
+    "project_id": "voosu-messenger",
+    "storage_bucket": "voosu-messenger.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:77852320057:android:a30ebcd2be4d515d8308e8",
+        "android_client_info": {
+          "package_name": "su.voo.messenger"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDLGf7vE0I1CoWEALjQdbVFfAO1d4pK9KU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

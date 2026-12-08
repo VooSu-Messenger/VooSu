@@ -5,6 +5,7 @@ import 'package:voosu/data/data_sources/local/secure_token_storage.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
 import 'package:voosu/data/local/local_message_database.dart';
 import 'package:voosu/data/local/outbox_worker.dart';
+import 'package:voosu/data/push/push_notification_service.dart';
 import 'package:voosu/data/repositories/auth_repository_impl.dart';
 import 'package:voosu/data/repositories/chat_repository_impl.dart';
 import 'package:voosu/data/repositories/profile_repository_impl.dart';
@@ -67,6 +68,9 @@ Future<void> setupServiceLocator(AppConfig config) async {
     ..registerLazySingleton<OutboxWorker>(
       () =>
           OutboxWorker(getIt<LocalMessageDatabase>(), getIt<VooSuSdkGateway>()),
+    )
+    ..registerLazySingleton<PushNotificationService>(
+      () => PushNotificationService(getIt<VooSuSdkGateway>()),
     )
     ..registerLazySingleton<AuthRepository>(
       () => AuthRepositoryImpl(
