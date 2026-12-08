@@ -67,5 +67,8 @@
   "nameSaved": "Имя и фамилия сохранены",
   "usernameSaved": "Имя пользователя сохранено",
   "noMessages": "Нет сообщений",
-  "messageHint": "Сообщение"
+  "messageHint": "Сообщение",
+  "typing": "печатает...",
+  "deleteMessage": "Удалить",
+  "deleteMessageConfirm": "Удалить это сообщение?"
 }

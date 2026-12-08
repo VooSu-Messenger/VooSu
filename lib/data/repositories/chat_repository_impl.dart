@@ -497,15 +497,26 @@ class ChatRepositoryImpl implements ChatRepository {
       subscriptions.add(_db.watchMessages(topicId).listen(emitRows));
 
       StreamSubscription<dynamic>? liveSub;
+      StreamSubscription<dynamic>? delSub;
 
       Future<void> attachLive() async {
         await liveSub?.cancel();
+        await delSub?.cancel();
         if (!_sdk.isConnected) return;
         await openChat(topicId);
         final resolved = _client.getChat(topicId).name ?? topicId;
         final topic = _client.getChat(resolved);
         liveSub = topic.onNewMessage.listen((_) {
           unawaited(_persistSdkMessages(resolved, topic.messages));
+        });
+        delSub = topic.onUserStatus.listen((pres) {
+          if (pres.what != 'del') return;
+          final seqs = _expandDelSeq(pres.delseq);
+          if (seqs.isEmpty) return;
+          unawaited(_db.deleteMessagesBySeq(resolved, seqs));
+          if (topicId != resolved) {
+            unawaited(_db.deleteMessagesBySeq(topicId, seqs));
+          }
         });
       }
 
@@ -523,11 +534,96 @@ class ChatRepositoryImpl implements ChatRepository {
 
       controller.onCancel = () {
         liveSub?.cancel();
+        delSub?.cancel();
         for (final sub in subscriptions) {
           sub.cancel();
         }
       };
     });
+  }
+
+  List<int> _expandDelSeq(List<sdk.DeleteTransactionRange>? ranges) {
+    if (ranges == null || ranges.isEmpty) return const [];
+    final seqs = <int>[];
+    for (final r in ranges) {
+      final low = r.low;
+      if (low == null || low <= 0) continue;
+      final hi = r.hi;
+      if (hi == null || hi == 0) {
+        seqs.add(low);
+        continue;
+      }
+      for (var i = low; i < hi; i++) {
+        seqs.add(i);
+      }
+    }
+    return seqs;
+  }
+
+  @override
+  Stream<void> watchTyping(String topicId) {
+    return Stream<void>.multi((controller) async {
+      StreamSubscription<dynamic>? actionSub;
+      StreamSubscription<dynamic>? statusSub;
+
+      Future<void> attach() async {
+        await actionSub?.cancel();
+        if (!_sdk.isConnected) return;
+        try {
+          await openChat(topicId);
+        } catch (_) {
+          return;
+        }
+        final resolved = _client.getChat(topicId).name ?? topicId;
+        final topic = _client.getChat(resolved);
+        actionSub = topic.onChatAction.listen((info) {
+          if (info.what == 'kp' && !controller.isClosed) {
+            controller.add(null);
+          }
+        });
+      }
+
+      try {
+        await attach();
+      } catch (_) {}
+
+      statusSub = _sdk.status.listen((status) {
+        if (status == ConnectionStatus.connected) {
+          unawaited(attach());
+        }
+      });
+
+      controller.onCancel = () {
+        actionSub?.cancel();
+        statusSub?.cancel();
+      };
+    });
+  }
+
+  @override
+  Future<void> sendTyping(String topicId) async {
+    if (!_sdk.isConnected) return;
+    try {
+      await openChat(topicId);
+      final resolved = _client.getChat(topicId).name ?? topicId;
+      _client.sendChatAction(resolved);
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> deleteMessage(String topicId, int seq) async {
+    if (seq <= 0) return;
+    await openChat(topicId);
+    final resolved = _client.getChat(topicId).name ?? topicId;
+    final topic = _client.getChat(resolved);
+    final ctrl = await topic.deleteMessagesList([seq], true);
+    if (!CtrlMessages.isSuccess(ctrl.code)) {
+      throw StateError(CtrlMessages.messageFor(ctrl.code));
+    }
+    await _db.deleteMessagesBySeq(resolved, [seq]);
+    if (topicId != resolved) {
+      await _db.deleteMessagesBySeq(topicId, [seq]);
+    }
   }
 
   @override

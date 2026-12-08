@@ -74,6 +74,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         const SizedBox(height: 12),
                       ],
+                      if (state.email.isNotEmpty) ...[
+                        Text(
+                          l10n.email,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        InputDecorator(
+                          decoration: InputDecoration(
+                            labelText: l10n.email,
+                            border: const OutlineInputBorder(),
+                            enabled: false,
+                          ),
+                          child: Text(state.email),
+                        ),
+                        const SizedBox(height: 32),
+                      ],
                       Text(
                         l10n.nameAndSurname,
                         style: Theme.of(context).textTheme.titleMedium,

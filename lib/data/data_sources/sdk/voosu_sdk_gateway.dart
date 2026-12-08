@@ -64,6 +64,12 @@ class VooSuSdkGateway {
     }
   }
 
+  Future<void> setDeviceToken(String token) async {
+    final trimmed = token.trim();
+    if (trimmed.isEmpty || !_client.isConnected) return;
+    await _client.hello(deviceToken: trimmed);
+  }
+
   Future<void> close() async {
     _autoReconnect = false;
     _reconnectTimer?.cancel();

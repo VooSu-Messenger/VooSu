@@ -156,4 +156,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get messageHint => 'Сообщение';
+
+  @override
+  String get typing => 'печатает...';
+
+  @override
+  String get deleteMessage => 'Удалить';
+
+  @override
+  String get deleteMessageConfirm => 'Удалить это сообщение?';
 }

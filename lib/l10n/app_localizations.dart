@@ -375,6 +375,24 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Сообщение'**
   String get messageHint;
+
+  /// No description provided for @typing.
+  ///
+  /// In ru, this message translates to:
+  /// **'печатает...'**
+  String get typing;
+
+  /// No description provided for @deleteMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить'**
+  String get deleteMessage;
+
+  /// No description provided for @deleteMessageConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить это сообщение?'**
+  String get deleteMessageConfirm;
 }
 
 class _AppLocalizationsDelegate

@@ -388,6 +388,37 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
     });
   }
 
+  Future<void> deleteMessagesBySeq(String topicId, Iterable<int> seqs) async {
+    final list = seqs.toList();
+    if (list.isEmpty) return;
+    await (delete(messageRows)..where(
+          (m) => m.topicId.equals(topicId) & m.seq.isIn(list),
+        ))
+        .go();
+    await refreshDialogPreviewFromLatest(topicId);
+  }
+
+  Future<void> refreshDialogPreviewFromLatest(String topicId) async {
+    final latest = await latestMessage(topicId);
+    if (latest == null) {
+      await upsertDialog(
+        topicId: topicId,
+        title: '',
+        lastSeq: 0,
+        lastPreview: '',
+        lastFromMine: false,
+      );
+      return;
+    }
+    await updateDialogPreview(
+      topicId: topicId,
+      preview: latest.body,
+      isMine: latest.isMine,
+      seq: latest.seq,
+      touched: latest.sentAt,
+    );
+  }
+
   Future<void> remapTopicId(String fromId, String toId) async {
     if (fromId == toId) return;
     await transaction(() async {

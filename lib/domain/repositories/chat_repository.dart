@@ -23,7 +23,13 @@ abstract class ChatRepository {
 
   Stream<List<ChatMessage>> watchMessages(String topicId);
 
+  Stream<void> watchTyping(String topicId);
+
+  Future<void> sendTyping(String topicId);
+
   Future<void> sendMessage(String topicId, String text);
+
+  Future<void> deleteMessage(String topicId, int seq);
 
   Future<bool> loadEarlierMessages(String topicId, {int limit = 50});
 

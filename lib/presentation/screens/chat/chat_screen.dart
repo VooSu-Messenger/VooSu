@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/l10n/context_l10n.dart';
+import 'package:voosu/data/local/local_message_database.dart';
 import 'package:voosu/domain/entities/chat_message.dart';
 import 'package:voosu/domain/entities/message_delivery_status.dart';
 import 'package:voosu/presentation/screens/chat/chat_cubit.dart';
@@ -34,6 +35,30 @@ class _ChatScreenState extends State<ChatScreen> {
     if (text.trim().isEmpty) return;
     await context.read<ChatCubit>().send(text);
     _controller.clear();
+  }
+
+  Future<void> _confirmDelete(BuildContext context, int seq) async {
+    final l10n = context.l10n;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.deleteMessage),
+        content: Text(l10n.deleteMessageConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.deleteMessage),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && context.mounted) {
+      await context.read<ChatCubit>().deleteMessage(seq);
+    }
   }
 
   Widget? _statusIcon(ChatMessage msg, ColorScheme colors) {
@@ -80,25 +105,29 @@ class _ChatScreenState extends State<ChatScreen> {
             context.go('/');
           }
         },
-        child: AppScaffold(
-          title: widget.title,
-          actions: isGroup
-              ? [
-                  IconButton(
-                    tooltip: l10n.groupInfo,
-                    onPressed: () => context.push(
-                      '/chat/${Uri.encodeComponent(widget.topicId)}/info'
-                      '?title=${Uri.encodeComponent(widget.title)}',
-                    ),
-                    icon: const Icon(Icons.group),
-                  ),
-                ]
-              : null,
-          body: Column(
-            children: [
-              Expanded(
-                child: BlocBuilder<ChatCubit, ChatState>(
-                  builder: (context, state) {
+        child: BlocBuilder<ChatCubit, ChatState>(
+          buildWhen: (prev, next) => prev.peerTyping != next.peerTyping,
+          builder: (context, typingState) {
+            return AppScaffold(
+              title: widget.title,
+              subtitle: typingState.peerTyping ? l10n.typing : null,
+              actions: isGroup
+                  ? [
+                      IconButton(
+                        tooltip: l10n.groupInfo,
+                        onPressed: () => context.push(
+                          '/chat/${Uri.encodeComponent(widget.topicId)}/info'
+                          '?title=${Uri.encodeComponent(widget.title)}',
+                        ),
+                        icon: const Icon(Icons.group),
+                      ),
+                    ]
+                  : null,
+              body: Column(
+                children: [
+                  Expanded(
+                    child: BlocBuilder<ChatCubit, ChatState>(
+                      builder: (context, state) {
                     if (state.loading && state.messages.isEmpty) {
                       return const Center(child: CircularProgressIndicator());
                     }
@@ -168,42 +197,52 @@ class _ChatScreenState extends State<ChatScreen> {
                             alignment: msg.isMine
                                 ? Alignment.centerRight
                                 : Alignment.centerLeft,
-                            child: Container(
-                              margin: const EdgeInsets.symmetric(vertical: 4),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: msg.isMine
-                                    ? colors.primaryContainer
-                                    : colors.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Flexible(child: Text(msg.text)),
-                                  if (timeLabel != null) ...[
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      timeLabel,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelSmall
-                                          ?.copyWith(
-                                            color: colors.onSurface.withValues(
-                                              alpha: 0.55,
+                            child: GestureDetector(
+                              onLongPress:
+                                  msg.isMine &&
+                                      msg.seq > 0 &&
+                                      msg.seq < kLocalSeqId &&
+                                      msg.status == MessageDeliveryStatus.sent
+                                  ? () => _confirmDelete(context, msg.seq)
+                                  : null,
+                              child: Container(
+                                margin: const EdgeInsets.symmetric(
+                                  vertical: 4,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: msg.isMine
+                                      ? colors.primaryContainer
+                                      : colors.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Flexible(child: Text(msg.text)),
+                                    if (timeLabel != null) ...[
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        timeLabel,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelSmall
+                                            ?.copyWith(
+                                              color: colors.onSurface
+                                                  .withValues(alpha: 0.55),
                                             ),
-                                          ),
-                                    ),
+                                      ),
+                                    ],
+                                    if (statusIcon != null) ...[
+                                      const SizedBox(width: 4),
+                                      statusIcon,
+                                    ],
                                   ],
-                                  if (statusIcon != null) ...[
-                                    const SizedBox(width: 4),
-                                    statusIcon,
-                                  ],
-                                ],
+                                ),
                               ),
                             ),
                           );
@@ -227,6 +266,9 @@ class _ChatScreenState extends State<ChatScreen> {
                               minLines: 1,
                               maxLines: 4,
                               textInputAction: TextInputAction.send,
+                              onChanged: (value) => context
+                                  .read<ChatCubit>()
+                                  .onComposerChanged(value),
                               onSubmitted: state.sending
                                   ? null
                                   : (_) => _send(context),
@@ -258,8 +300,10 @@ class _ChatScreenState extends State<ChatScreen> {
                   );
                 },
               ),
-            ],
-          ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );

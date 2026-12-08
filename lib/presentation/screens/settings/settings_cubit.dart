@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:voosu/domain/repositories/auth_repository.dart';
 import 'package:voosu/domain/usecases/profile/get_profile.dart';
 import 'package:voosu/domain/usecases/profile/update_profile_name.dart';
 import 'package:voosu/domain/usecases/profile/update_username.dart';
@@ -10,6 +11,7 @@ class SettingsState {
     this.name = '',
     this.surname = '',
     this.username = '',
+    this.email = '',
     this.userId,
     this.loading = true,
     this.savingName = false,
@@ -21,6 +23,7 @@ class SettingsState {
   final String name;
   final String surname;
   final String username;
+  final String email;
   final String? userId;
   final bool loading;
   final bool savingName;
@@ -32,6 +35,7 @@ class SettingsState {
     String? name,
     String? surname,
     String? username,
+    String? email,
     String? userId,
     bool? loading,
     bool? savingName,
@@ -45,6 +49,7 @@ class SettingsState {
       name: name ?? this.name,
       surname: surname ?? this.surname,
       username: username ?? this.username,
+      email: email ?? this.email,
       userId: userId ?? this.userId,
       loading: loading ?? this.loading,
       savingName: savingName ?? this.savingName,
@@ -58,16 +63,22 @@ class SettingsState {
 }
 
 class SettingsCubit extends Cubit<SettingsState> {
-  SettingsCubit(this._getProfile, this._updateProfileName, this._updateUsername)
-    : super(const SettingsState());
+  SettingsCubit(
+    this._getProfile,
+    this._updateProfileName,
+    this._updateUsername,
+    this._auth,
+  ) : super(const SettingsState());
 
   final GetProfile _getProfile;
   final UpdateProfileName _updateProfileName;
   final UpdateUsername _updateUsername;
+  final AuthRepository _auth;
 
   Future<void> load() async {
     emit(state.copyWith(loading: true, clearError: true, clearSaved: true));
     try {
+      final session = await _auth.readSession();
       final user = await _getProfile();
       emit(
         state.copyWith(
@@ -75,6 +86,7 @@ class SettingsCubit extends Cubit<SettingsState> {
           name: user.name ?? '',
           surname: user.surname ?? '',
           username: user.username ?? '',
+          email: session?.email ?? '',
           userId: user.id,
         ),
       );
