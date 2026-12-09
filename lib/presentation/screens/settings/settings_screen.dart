@@ -1,65 +1,95 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:voosu/core/config/feature_flags.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/l10n/context_l10n.dart';
+import 'package:voosu/core/theme/app_theme.dart';
+import 'package:voosu/core/theme/breakpoints.dart';
+import 'package:voosu/presentation/screens/settings/settings_account_screen.dart';
 import 'package:voosu/presentation/screens/settings/settings_cubit.dart';
+import 'package:voosu/presentation/screens/settings/settings_folders_screen.dart';
+import 'package:voosu/presentation/screens/settings/settings_menu_tile.dart';
 import 'package:voosu/presentation/widgets/app_scaffold.dart';
+import 'package:voosu/presentation/widgets/avatar_placeholder.dart';
+import 'package:voosu/presentation/widgets/skeleton.dart';
 
-class SettingsScreen extends StatefulWidget {
+class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
-}
+  Future<void> _open(BuildContext context, Widget page) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BlocProvider.value(
+          value: context.read<SettingsCubit>(),
+          child: page,
+        ),
+      ),
+    );
+  }
 
-class _SettingsScreenState extends State<SettingsScreen> {
-  final _name = TextEditingController();
-  final _surname = TextEditingController();
-  final _username = TextEditingController();
+  Future<void> _confirmLogout(BuildContext context) async {
+    final l10n = context.l10n;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(l10n.logout),
+          content: Text(l10n.logoutConfirm),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.logout),
+            ),
+          ],
+        );
+      },
+    );
+    if (ok == true && context.mounted) {
+      await context.read<SettingsCubit>().logout();
+    }
+  }
 
-  @override
-  void dispose() {
-    _name.dispose();
-    _surname.dispose();
-    _username.dispose();
-    super.dispose();
+  void _goBack(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/home');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final wide = AppBreakpoints.isWide(MediaQuery.sizeOf(context).width);
     return BlocProvider(
       create: (_) => getIt<SettingsCubit>()..load(),
       child: BlocConsumer<SettingsCubit, SettingsState>(
-        listenWhen: (prev, next) =>
-            (prev.savedKind != next.savedKind &&
-                next.savedKind != SettingsSaveKind.none) ||
-            (prev.loading && !next.loading && next.error == null),
-        listener: (context, state) {
-          if (!state.loading && state.error == null) {
-            _name.text = state.name;
-            _surname.text = state.surname;
-            _username.text = state.username;
-          }
-          if (state.savedKind != SettingsSaveKind.none && mounted) {
-            final text = switch (state.savedKind) {
-              SettingsSaveKind.name => l10n.nameSaved,
-              SettingsSaveKind.username => l10n.usernameSaved,
-              SettingsSaveKind.none => '',
-            };
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(text)));
-          }
-        },
+        listenWhen: (prev, next) => !prev.loggedOut && next.loggedOut,
+        listener: (context, state) => context.go('/login'),
         builder: (context, state) {
-          final busy = state.savingName || state.savingUsername;
+          final displayName = '${state.name} ${state.surname}'.trim();
+          final username = state.username.trim();
+
           return AppScaffold(
             title: l10n.settings,
+            backgroundColor: AppColors.bgChat,
+            appBarColor: AppColors.bgChat,
+            automaticallyImplyLeading: !wide,
+            leading: wide
+                ? null
+                : IconButton(
+                    onPressed: () => _goBack(context),
+                    icon: const Icon(Icons.arrow_back),
+                  ),
             body: state.loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const SkeletonList(count: 5)
                 : ListView(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 28),
                     children: [
                       if (state.error != null) ...[
                         MaterialBanner(
@@ -74,128 +104,100 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         const SizedBox(height: 12),
                       ],
-                      if (state.email.isNotEmpty) ...[
-                        Text(
-                          l10n.email,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        InputDecorator(
-                          decoration: InputDecoration(
-                            labelText: l10n.email,
-                            border: const OutlineInputBorder(),
-                            enabled: false,
+                      SettingsSectionCard(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+                            child: Column(
+                              children: [
+                                AvatarPlaceholder(
+                                  title: displayName.isEmpty
+                                      ? l10n.settings
+                                      : displayName,
+                                  size: 88,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  displayName.isEmpty
+                                      ? l10n.nameAndSurname
+                                      : displayName,
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleLarge
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                if (username.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '@$username',
+                                    textAlign: TextAlign.center,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
+                                  ),
+                                ],
+                                if (state.email.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    state.email,
+                                    textAlign: TextAlign.center,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.copyWith(color: AppColors.hint),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
-                          child: Text(state.email),
-                        ),
-                        const SizedBox(height: 32),
-                      ],
-                      Text(
-                        l10n.nameAndSurname,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        l10n.nameVisibilityHint,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _name,
-                        enabled: !busy,
-                        textInputAction: TextInputAction.next,
-                        textCapitalization: TextCapitalization.words,
-                        maxLength: 64,
-                        decoration: InputDecoration(
-                          labelText: l10n.name,
-                          counterText: '',
-                        ),
+                          SettingsMenuTile(
+                            icon: Icons.person_outline_rounded,
+                            title: l10n.accountSection,
+                            showDivider: FeatureFlags.foldersEnabled,
+                            onTap: () => _open(
+                              context,
+                              const SettingsAccountScreen(),
+                            ),
+                          ),
+                          if (FeatureFlags.foldersEnabled)
+                            SettingsMenuTile(
+                              icon: Icons.folder_outlined,
+                              title: l10n.editFolders,
+                              showDivider: false,
+                              onTap: () => _open(
+                                context,
+                                const SettingsFoldersScreen(),
+                              ),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 12),
-                      TextField(
-                        controller: _surname,
-                        enabled: !busy,
-                        textInputAction: TextInputAction.done,
-                        textCapitalization: TextCapitalization.words,
-                        maxLength: 64,
-                        decoration: InputDecoration(
-                          labelText: l10n.surname,
-                          counterText: '',
-                        ),
-                        onSubmitted: (_) => _saveName(context),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: busy ? null : () => _saveName(context),
-                        child: state.savingName
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Text(l10n.saveName),
-                      ),
-                      const SizedBox(height: 32),
-                      Text(
-                        l10n.usernameSection,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        l10n.usernameRulesHint,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _username,
-                        enabled: !busy,
-                        textInputAction: TextInputAction.done,
-                        autocorrect: false,
-                        maxLength: 32,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'[a-zA-Z0-9_]'),
+                      SettingsSectionCard(
+                        children: [
+                          SettingsMenuTile(
+                            icon: Icons.logout_rounded,
+                            title: l10n.logout,
+                            destructive: true,
+                            showChevron: false,
+                            showDivider: false,
+                            trailing: state.loggingOut
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : null,
+                            onTap: state.loggingOut
+                                ? null
+                                : () => _confirmLogout(context),
                           ),
-                          _LowerCaseTextFormatter(),
                         ],
-                        decoration: InputDecoration(
-                          labelText: l10n.username,
-                          hintText: l10n.usernameFieldHint,
-                          prefixText: '@',
-                          counterText: '',
-                        ),
-                        onSubmitted: (_) => _saveUsername(context),
-                      ),
-                      if (state.userId != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          state.userId!,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: busy ? null : () => _saveUsername(context),
-                        child: state.savingUsername
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Text(l10n.saveUsername),
                       ),
                     ],
                   ),
@@ -203,23 +205,5 @@ class _SettingsScreenState extends State<SettingsScreen> {
         },
       ),
     );
-  }
-
-  void _saveName(BuildContext context) {
-    context.read<SettingsCubit>().saveName(_name.text, _surname.text);
-  }
-
-  void _saveUsername(BuildContext context) {
-    context.read<SettingsCubit>().saveUsername(_username.text);
-  }
-}
-
-class _LowerCaseTextFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    return newValue.copyWith(text: newValue.text.toLowerCase());
   }
 }

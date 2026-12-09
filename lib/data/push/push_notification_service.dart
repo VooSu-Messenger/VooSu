@@ -12,7 +12,7 @@ class PushNotificationService {
   PushNotificationService(this._gateway);
 
   final VooSuSdkGateway _gateway;
-  final _messaging = FirebaseMessaging.instance;
+  FirebaseMessaging? _messaging;
 
   StreamSubscription<String>? _registeredSub;
   StreamSubscription<RemoteMessage>? _openedSub;
@@ -26,7 +26,13 @@ class PushNotificationService {
       return true;
     }
 
-    return defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS;
+    return defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS;
+  }
+
+  FirebaseMessaging get _msg {
+    return _messaging ??= FirebaseMessaging.instance;
   }
 
   Future<void> start() async {
@@ -35,8 +41,8 @@ class PushNotificationService {
     }
     _started = true;
 
-    await _messaging.requestPermission(alert: true, badge: true, sound: true);
-    await _messaging.setForegroundNotificationPresentationOptions(
+    await _msg.requestPermission(alert: true, badge: true, sound: true);
+    await _msg.setForegroundNotificationPresentationOptions(
       alert: true,
       badge: true,
       sound: true,
@@ -48,7 +54,7 @@ class PushNotificationService {
       return;
     }
 
-    final initial = await _messaging.getInitialMessage();
+    final initial = await _msg.getInitialMessage();
     if (initial != null) {
       _openFromMessage(initial);
     }
@@ -62,7 +68,7 @@ class PushNotificationService {
       );
     });
 
-    _registeredSub = _messaging.onRegistered.listen((fid) {
+    _registeredSub = _msg.onRegistered.listen((fid) {
       unawaited(_syncFid(fid));
     });
 
@@ -86,19 +92,20 @@ class PushNotificationService {
     }
 
     try {
-      await _messaging.register();
+      await _msg.register();
     } catch (e, st) {
       debugPrint('FCM register failed: $e\n$st');
     }
   }
 
   Future<bool> _ensureApnsReady() async {
-    if (defaultTargetPlatform != TargetPlatform.iOS && defaultTargetPlatform != TargetPlatform.macOS) {
+    if (defaultTargetPlatform != TargetPlatform.iOS &&
+        defaultTargetPlatform != TargetPlatform.macOS) {
       return true;
     }
 
     for (var i = 0; i < 5; i++) {
-      final apns = await _messaging.getAPNSToken();
+      final apns = await _msg.getAPNSToken();
       if (apns != null && apns.isNotEmpty) {
         return true;
       }

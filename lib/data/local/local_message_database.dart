@@ -10,6 +10,7 @@ const int kLocalSeqId = 0xFFFFFFF;
 class DialogRows extends Table {
   TextColumn get topicId => text()();
   TextColumn get title => text().withDefault(const Constant(''))();
+  TextColumn get username => text().withDefault(const Constant(''))();
   DateTimeColumn get touched => dateTime().nullable()();
   IntColumn get lastSeq => integer().nullable()();
   TextColumn get lastPreview => text().withDefault(const Constant(''))();
@@ -65,7 +66,19 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
       );
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) async {
+      await m.createAll();
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(dialogRows, dialogRows.username);
+      }
+    },
+  );
 
   Future<void> clearAll() async {
     await transaction(() async {
@@ -190,45 +203,53 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
   Future<void> upsertDialog({
     required String topicId,
     required String title,
+    String? username,
     DateTime? touched,
     int? lastSeq,
     String? lastPreview,
     bool? lastFromMine,
     int? unread,
   }) async {
-    final existing = await (select(
-      dialogRows,
-    )..where((d) => d.topicId.equals(topicId))).getSingleOrNull();
 
-    if (existing == null) {
-      await into(dialogRows).insert(
-        DialogRowsCompanion.insert(
-          topicId: topicId,
-          title: Value(title),
-          touched: Value(touched),
-          lastSeq: Value(lastSeq),
-          lastPreview: Value(lastPreview ?? ''),
-          lastFromMine: Value(lastFromMine ?? false),
-          unread: Value(unread ?? 0),
+    await into(dialogRows).insert(
+      DialogRowsCompanion.insert(
+        topicId: topicId,
+        title: Value(title),
+        username: Value(username ?? ''),
+        touched: Value(touched),
+        lastSeq: Value(lastSeq),
+        lastPreview: Value(lastPreview ?? ''),
+        lastFromMine: Value(lastFromMine ?? false),
+        unread: Value(unread ?? 0),
+      ),
+      onConflict: DoUpdate(
+        (_) => DialogRowsCompanion(
+          title: title.isNotEmpty ? Value(title) : const Value.absent(),
+          username: username != null ? Value(username) : const Value.absent(),
+          touched: touched != null ? Value(touched) : const Value.absent(),
+          lastSeq: lastSeq != null ? Value(lastSeq) : const Value.absent(),
+          lastPreview: lastPreview != null
+              ? Value(lastPreview)
+              : const Value.absent(),
+          lastFromMine: lastFromMine != null
+              ? Value(lastFromMine)
+              : const Value.absent(),
+          unread: unread != null ? Value(unread) : const Value.absent(),
         ),
-      );
-      return;
-    }
-
-    await (update(dialogRows)..where((d) => d.topicId.equals(topicId))).write(
-      DialogRowsCompanion(
-        title: title.isNotEmpty ? Value(title) : const Value.absent(),
-        touched: touched != null ? Value(touched) : const Value.absent(),
-        lastSeq: lastSeq != null ? Value(lastSeq) : const Value.absent(),
-        lastPreview: lastPreview != null
-            ? Value(lastPreview)
-            : const Value.absent(),
-        lastFromMine: lastFromMine != null
-            ? Value(lastFromMine)
-            : const Value.absent(),
-        unread: unread != null ? Value(unread) : const Value.absent(),
       ),
     );
+  }
+
+  Future<List<MessageRow>> searchMessages(String query, {int limit = 40}) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) {
+      return Future.value(const []);
+    }
+    return (select(messageRows)
+          ..where((m) => m.body.lower().like('%$q%'))
+          ..orderBy([(m) => OrderingTerm.desc(m.sentAt)])
+          ..limit(limit))
+        .get();
   }
 
   Future<void> upsertServerMessage({
@@ -363,17 +384,15 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
     )..where((d) => d.topicId.equals(topicId))).getSingleOrNull();
   }
 
-  Future<MessageRow?> latestMessage(String topicId) async {
-    final rows = await messagesForTopic(topicId);
-    if (rows.isEmpty) return null;
-    rows.sort((a, b) {
-      final bySeq = a.seq.compareTo(b.seq);
-      if (bySeq != 0) return bySeq;
-      final at = a.sentAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      final bt = b.sentAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-      return at.compareTo(bt);
-    });
-    return rows.last;
+  Future<MessageRow?> latestMessage(String topicId) {
+    return (select(messageRows)
+          ..where((m) => m.topicId.equals(topicId))
+          ..orderBy([
+            (m) => OrderingTerm.desc(m.seq),
+            (m) => OrderingTerm.desc(m.sentAt),
+          ])
+          ..limit(1))
+        .getSingleOrNull();
   }
 
   Future<void> markDialogRead(String topicId) {
@@ -422,50 +441,80 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
   Future<void> remapTopicId(String fromId, String toId) async {
     if (fromId == toId) return;
     await transaction(() async {
-      final dialog = await dialogById(fromId);
-      if (dialog != null) {
-        await (delete(dialogRows)..where((d) => d.topicId.equals(fromId))).go();
-        await upsertDialog(
-          topicId: toId,
-          title: dialog.title,
-          touched: dialog.touched,
-          lastSeq: dialog.lastSeq,
-          lastPreview: dialog.lastPreview,
-          lastFromMine: dialog.lastFromMine,
-          unread: dialog.unread,
-        );
+      final fromDialog = await dialogById(fromId);
+      if (fromDialog != null) {
+        final toDialog = await dialogById(toId);
+        await (delete(
+          dialogRows,
+        )..where((d) => d.topicId.equals(fromId))).go();
+        if (toDialog == null) {
+          await upsertDialog(
+            topicId: toId,
+            title: fromDialog.title,
+            touched: fromDialog.touched,
+            lastSeq: fromDialog.lastSeq,
+            lastPreview: fromDialog.lastPreview,
+            lastFromMine: fromDialog.lastFromMine,
+            unread: fromDialog.unread,
+          );
+        } else {
+          final fromTouched = fromDialog.touched;
+          final toTouched = toDialog.touched;
+          final preferFrom =
+              fromTouched != null &&
+              (toTouched == null || fromTouched.isAfter(toTouched));
+          await upsertDialog(
+            topicId: toId,
+            title: toDialog.title.isNotEmpty
+                ? toDialog.title
+                : fromDialog.title,
+            touched: preferFrom ? fromTouched : toTouched,
+            lastSeq: preferFrom
+                ? (fromDialog.lastSeq ?? toDialog.lastSeq)
+                : (toDialog.lastSeq ?? fromDialog.lastSeq),
+            lastPreview: preferFrom
+                ? (fromDialog.lastPreview.isNotEmpty
+                      ? fromDialog.lastPreview
+                      : toDialog.lastPreview)
+                : (toDialog.lastPreview.isNotEmpty
+                      ? toDialog.lastPreview
+                      : fromDialog.lastPreview),
+            lastFromMine: preferFrom
+                ? fromDialog.lastFromMine
+                : toDialog.lastFromMine,
+            unread: fromDialog.unread > toDialog.unread
+                ? fromDialog.unread
+                : toDialog.unread,
+          );
+        }
       }
+
       final messages = await messagesForTopic(fromId);
       for (final m in messages) {
-        await (delete(
+        final existingOnTarget =
+            await (select(messageRows)..where(
+                  (r) => r.topicId.equals(toId) & r.seq.equals(m.seq),
+                ))
+                .getSingleOrNull();
+        if (existingOnTarget != null) {
+          await (delete(
+            messageRows,
+          )..where((r) => r.clientId.equals(m.clientId))).go();
+          continue;
+        }
+        await (update(
           messageRows,
-        )..where((r) => r.clientId.equals(m.clientId))).go();
-        await into(messageRows).insertOnConflictUpdate(
-          MessageRowsCompanion.insert(
-            clientId: m.clientId.replaceFirst(fromId, toId),
-            topicId: toId,
-            seq: m.seq,
-            body: m.body,
-            fromUserId: m.fromUserId,
-            isMine: m.isMine,
-            sentAt: Value(m.sentAt),
-            status: m.status,
-          ),
+        )..where((r) => r.clientId.equals(m.clientId))).write(
+          MessageRowsCompanion(topicId: Value(toId)),
         );
       }
+
       final outbox = await pendingOutbox(topicId: fromId);
       for (final o in outbox) {
-        await (delete(
+        await (update(
           outboxRows,
-        )..where((r) => r.clientId.equals(o.clientId))).go();
-        await into(outboxRows).insert(
-          OutboxRowsCompanion.insert(
-            clientId: o.clientId,
-            topicId: toId,
-            payloadJson: o.payloadJson,
-            createdAt: o.createdAt,
-            attempts: Value(o.attempts),
-          ),
+        )..where((r) => r.clientId.equals(o.clientId))).write(
+          OutboxRowsCompanion(topicId: Value(toId)),
         );
       }
     });

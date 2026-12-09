@@ -80,7 +80,11 @@ class ChatRepositoryImpl implements ChatRepository {
       final bt = b.touched ?? DateTime.fromMillisecondsSinceEpoch(0);
       return bt.compareTo(at);
     });
-    for (final d in dialogs) {
+    final deadline = DateTime.now().add(const Duration(seconds: 12));
+    for (final d in dialogs.take(20)) {
+      if (DateTime.now().isAfter(deadline) || !_sdk.isConnected) {
+        break;
+      }
       try {
         final localMax = await _db.maxServerSeq(d.topicId);
         final target = await _targetServerSeq(d.topicId);
@@ -130,12 +134,22 @@ class ChatRepositoryImpl implements ChatRepository {
 
     var since = await _db.maxServerSeq(resolvedId);
     var guard = 0;
-    while (since < target && guard < 10_000) {
+    final deadline = DateTime.now().add(const Duration(seconds: 8));
+    while (since < target && guard < 40) {
+      if (DateTime.now().isAfter(deadline) || !_sdk.isConnected) {
+        break;
+      }
       guard++;
       final sdkBefore = topic.maxSeq;
       await topic.syncFrom(sinceSeq: since, limit: _syncPageSize);
       await topic.fillGaps(limit: _syncPageSize);
-      await _persistSdkMessages(resolvedId, topic.messages);
+      final page = topic.messages
+          .where((m) => (m.seq ?? 0) > since && (m.hi == null || m.hi == 0))
+          .toList(growable: false);
+      await _persistSdkMessages(
+        resolvedId,
+        page.isEmpty ? topic.messages : page,
+      );
 
       final next = await _db.maxServerSeq(resolvedId);
       final sdkGrew = topic.maxSeq > sdkBefore;
@@ -506,8 +520,15 @@ class ChatRepositoryImpl implements ChatRepository {
         await openChat(topicId);
         final resolved = _client.getChat(topicId).name ?? topicId;
         final topic = _client.getChat(resolved);
-        liveSub = topic.onNewMessage.listen((_) {
-          unawaited(_persistSdkMessages(resolved, topic.messages));
+        liveSub = topic.onNewMessage.listen((data) {
+          if (data != null) {
+            unawaited(_persistSdkMessages(resolved, [data]));
+            return;
+          }
+          final msgs = topic.messages;
+          if (msgs.isNotEmpty) {
+            unawaited(_persistSdkMessages(resolved, [msgs.last]));
+          }
         });
         delSub = topic.onUserStatus.listen((pres) {
           if (pres.what != 'del') return;
@@ -544,8 +565,10 @@ class ChatRepositoryImpl implements ChatRepository {
 
   List<int> _expandDelSeq(List<sdk.DeleteTransactionRange>? ranges) {
     if (ranges == null || ranges.isEmpty) return const [];
+    const maxSeqs = 500;
     final seqs = <int>[];
     for (final r in ranges) {
+      if (seqs.length >= maxSeqs) break;
       final low = r.low;
       if (low == null || low <= 0) continue;
       final hi = r.hi;
@@ -553,11 +576,27 @@ class ChatRepositoryImpl implements ChatRepository {
         seqs.add(low);
         continue;
       }
-      for (var i = low; i < hi; i++) {
+      final end = hi > low + maxSeqs ? low + maxSeqs : hi;
+      for (var i = low; i < end && seqs.length < maxSeqs; i++) {
         seqs.add(i);
       }
     }
     return seqs;
+  }
+
+  @override
+  Stream<bool> watchPeerOnline(String topicId) {
+    return Stream<bool>.multi((controller) {
+      void emit() {
+        if (!controller.isClosed) {
+          controller.add(_onlineByTopic[topicId] == true);
+        }
+      }
+
+      emit();
+      final sub = _onlineTick.stream.listen((_) => emit());
+      controller.onCancel = () => sub.cancel();
+    });
   }
 
   @override
@@ -689,6 +728,12 @@ class ChatRepositoryImpl implements ChatRepository {
       if (topicId == null || topicId.isEmpty) continue;
 
       final title = _topicTitle(topicId, c.public);
+      String? username;
+      final public = c.public;
+      if (public is Map) {
+        final un = public['un']?.toString().trim();
+        if (un != null && un.isNotEmpty) username = un;
+      }
       final existing = await _db.dialogById(topicId);
       final serverSeq = _serverSeqOf(c.seq);
       final priorServerSeq = _serverSeqOf(existing?.lastSeq);
@@ -731,6 +776,7 @@ class ChatRepositoryImpl implements ChatRepository {
       await _db.upsertDialog(
         topicId: topicId,
         title: title,
+        username: username ?? existing?.username,
         touched: c.touched ?? c.updated ?? existing?.touched,
         lastSeq: mergedSeq == 0 ? existing?.lastSeq : mergedSeq,
         lastPreview: useServerPreview ? serverPreview : existing?.lastPreview,
@@ -801,6 +847,7 @@ class ChatRepositoryImpl implements ChatRepository {
             title: r.title.isNotEmpty ? r.title : r.topicId,
             touched: r.touched,
             lastMessagePreview: r.lastPreview.isEmpty ? null : r.lastPreview,
+            username: r.username.isEmpty ? null : r.username,
             unread: r.unread < 0 ? 0 : r.unread,
             online: !r.topicId.startsWith('grp') &&
                 (_onlineByTopic[r.topicId] == true),

@@ -4,6 +4,7 @@ class Chat {
     required this.title,
     this.touched,
     this.lastMessagePreview,
+    this.username,
     this.unread = 0,
     this.online = false,
   });
@@ -12,6 +13,7 @@ class Chat {
   final String title;
   final DateTime? touched;
   final String? lastMessagePreview;
+  final String? username;
   final int unread;
   final bool online;
 }

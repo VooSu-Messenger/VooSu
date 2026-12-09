@@ -23,6 +23,8 @@ abstract class ChatRepository {
 
   Stream<List<ChatMessage>> watchMessages(String topicId);
 
+  Stream<bool> watchPeerOnline(String topicId);
+
   Stream<void> watchTyping(String topicId);
 
   Future<void> sendTyping(String topicId);

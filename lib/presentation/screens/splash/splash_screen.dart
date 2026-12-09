@@ -44,34 +44,51 @@ class SplashScreen extends StatelessWidget {
           }
         },
         child: Scaffold(
-          backgroundColor: AppColors.bg,
           body: DecoratedBox(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0xFF131E29), AppColors.bg, Color(0xFF0B121A)],
+                colors: [
+                  AppColors.bgRail,
+                  AppColors.bgChat,
+                ],
               ),
             ),
             child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    context.l10n.appTitle,
-                    style: Theme.of(context).textTheme.displaySmall
-                        ?.copyWith(color: AppColors.text),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 480),
+                curve: Curves.easeOutCubic,
+                builder: (context, t, child) => Opacity(
+                  opacity: t,
+                  child: Transform.translate(
+                    offset: Offset(0, (1 - t) * 14),
+                    child: child,
                   ),
-                  const SizedBox(height: 28),
-                  const SizedBox(
-                    width: 28,
-                    height: 28,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.4,
-                      color: AppColors.accent,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      context.l10n.appTitle,
+                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.8,
+                            color: AppColors.text,
+                          ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 28),
+                    const SizedBox(
+                      width: 26,
+                      height: 26,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        color: AppColors.accent,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

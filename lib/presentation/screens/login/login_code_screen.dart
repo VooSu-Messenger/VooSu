@@ -62,31 +62,38 @@ class _LoginCodeScreenState extends State<LoginCodeScreen> {
         builder: (context, state) {
           final email = state.pendingEmail ?? '';
           return LoginScaffold(
+            leading: IconButton(
+              tooltip: l10n.cancel,
+              onPressed: state.busy ? null : () => _back(context),
+              icon: const Icon(Icons.arrow_back),
+              color: AppColors.text,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  l10n.appTitle,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.displaySmall
-                      ?.copyWith(color: AppColors.text, height: 1.05),
-                ),
-                const SizedBox(height: 14),
-                Text(
                   l10n.codeSentTo(email),
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyLarge
-                      ?.copyWith(color: AppColors.textSecondary, height: 1.35),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                        height: 1.35,
+                        fontWeight: FontWeight.w500,
+                      ),
                 ),
-                const SizedBox(height: 40),
+                const SizedBox(height: 28),
                 TextField(
                   controller: _code,
                   focusNode: _focus,
                   enabled: !state.busy,
                   keyboardType: TextInputType.number,
-                  style: const TextStyle(color: AppColors.text),
+                  style: const TextStyle(
+                    color: AppColors.text,
+                    letterSpacing: 4,
+                    fontWeight: FontWeight.w600,
+                  ),
                   cursorColor: AppColors.accent,
                   textInputAction: TextInputAction.done,
+                  textAlign: TextAlign.center,
                   inputFormatters: [
                     FilteringTextInputFormatter.digitsOnly,
                     LengthLimitingTextInputFormatter(8),
@@ -98,47 +105,47 @@ class _LoginCodeScreenState extends State<LoginCodeScreen> {
                   onSubmitted: (_) => _submit(context),
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    TextButton(
-                      onPressed: state.busy ? null : () => _back(context),
-                      child: Text(l10n.cancel),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: state.busy || state.resendCooldown > 0
+                        ? null
+                        : () => context.read<AuthCubit>().resendCode(),
+                    child: Text(
+                      state.resendCooldown > 0
+                          ? l10n.resendIn(state.resendCooldown)
+                          : l10n.resendAgain,
                     ),
-                    const Spacer(),
-                    TextButton(
-                      onPressed: state.busy || state.resendCooldown > 0
-                          ? null
-                          : () => context.read<AuthCubit>().resendCode(),
-                      child: Text(
-                        state.resendCooldown > 0
-                            ? l10n.resendIn(state.resendCooldown)
-                            : l10n.resendAgain,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
                 if (state.error != null) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 8),
                   Text(
                     state.error!,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
                         ?.copyWith(color: AppColors.error),
                   ),
                 ],
                 const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: !state.canSubmit ? null : () => _submit(context),
-                  child: state.busy
-                      ? const SizedBox(
-                          height: 22,
-                          width: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(l10n.signIn),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed:
+                        !state.canSubmit ? null : () => _submit(context),
+                    child: state.busy
+                        ? const SizedBox(
+                            height: 22,
+                            width: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(l10n.signIn),
+                  ),
                 ),
               ],
             ),

@@ -1,10 +1,12 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:voosu/domain/entities/session.dart';
 import 'package:voosu/domain/repositories/auth_repository.dart';
+import 'package:voosu/domain/usecases/auth/logout.dart';
 import 'package:voosu/domain/usecases/profile/get_profile.dart';
 import 'package:voosu/domain/usecases/profile/update_profile_name.dart';
 import 'package:voosu/domain/usecases/profile/update_username.dart';
 
-enum SettingsSaveKind { none, name, username }
+enum SettingsSaveKind { none, name, username, email }
 
 class SettingsState {
   const SettingsState({
@@ -12,10 +14,12 @@ class SettingsState {
     this.surname = '',
     this.username = '',
     this.email = '',
-    this.userId,
     this.loading = true,
     this.savingName = false,
     this.savingUsername = false,
+    this.savingEmail = false,
+    this.loggingOut = false,
+    this.loggedOut = false,
     this.savedKind = SettingsSaveKind.none,
     this.error,
   });
@@ -24,10 +28,12 @@ class SettingsState {
   final String surname;
   final String username;
   final String email;
-  final String? userId;
   final bool loading;
   final bool savingName;
   final bool savingUsername;
+  final bool savingEmail;
+  final bool loggingOut;
+  final bool loggedOut;
   final SettingsSaveKind savedKind;
   final String? error;
 
@@ -36,10 +42,12 @@ class SettingsState {
     String? surname,
     String? username,
     String? email,
-    String? userId,
     bool? loading,
     bool? savingName,
     bool? savingUsername,
+    bool? savingEmail,
+    bool? loggingOut,
+    bool? loggedOut,
     SettingsSaveKind? savedKind,
     String? error,
     bool clearError = false,
@@ -50,10 +58,12 @@ class SettingsState {
       surname: surname ?? this.surname,
       username: username ?? this.username,
       email: email ?? this.email,
-      userId: userId ?? this.userId,
       loading: loading ?? this.loading,
       savingName: savingName ?? this.savingName,
       savingUsername: savingUsername ?? this.savingUsername,
+      savingEmail: savingEmail ?? this.savingEmail,
+      loggingOut: loggingOut ?? this.loggingOut,
+      loggedOut: loggedOut ?? this.loggedOut,
       savedKind: clearSaved
           ? SettingsSaveKind.none
           : (savedKind ?? this.savedKind),
@@ -68,12 +78,14 @@ class SettingsCubit extends Cubit<SettingsState> {
     this._updateProfileName,
     this._updateUsername,
     this._auth,
+    this._logout,
   ) : super(const SettingsState());
 
   final GetProfile _getProfile;
   final UpdateProfileName _updateProfileName;
   final UpdateUsername _updateUsername;
   final AuthRepository _auth;
+  final Logout _logout;
 
   Future<void> load() async {
     emit(state.copyWith(loading: true, clearError: true, clearSaved: true));
@@ -87,7 +99,6 @@ class SettingsCubit extends Cubit<SettingsState> {
           surname: user.surname ?? '',
           username: user.username ?? '',
           email: session?.email ?? '',
-          userId: user.id,
         ),
       );
     } catch (e) {
@@ -96,7 +107,10 @@ class SettingsCubit extends Cubit<SettingsState> {
   }
 
   Future<void> saveName(String name, String surname) async {
-    if (state.savingName || state.savingUsername) {
+    if (state.savingName ||
+        state.savingUsername ||
+        state.savingEmail ||
+        state.loggingOut) {
       return;
     }
     emit(state.copyWith(savingName: true, clearError: true, clearSaved: true));
@@ -109,7 +123,6 @@ class SettingsCubit extends Cubit<SettingsState> {
           name: user.name ?? name.trim(),
           surname: user.surname ?? surname.trim(),
           username: user.username ?? state.username,
-          userId: user.id,
         ),
       );
     } catch (e) {
@@ -118,7 +131,10 @@ class SettingsCubit extends Cubit<SettingsState> {
   }
 
   Future<void> saveUsername(String username) async {
-    if (state.savingName || state.savingUsername) {
+    if (state.savingName ||
+        state.savingUsername ||
+        state.savingEmail ||
+        state.loggingOut) {
       return;
     }
     emit(
@@ -133,11 +149,64 @@ class SettingsCubit extends Cubit<SettingsState> {
           name: user.name ?? state.name,
           surname: user.surname ?? state.surname,
           username: user.username ?? username.trim().toLowerCase(),
-          userId: user.id,
         ),
       );
     } catch (e) {
       emit(state.copyWith(savingUsername: false, error: _message(e)));
+    }
+  }
+
+  Future<void> saveEmail(String email) async {
+    if (state.savingName ||
+        state.savingUsername ||
+        state.savingEmail ||
+        state.loggingOut) {
+      return;
+    }
+    final normalized = email.trim().toLowerCase();
+    if (normalized.isEmpty || !_isValidEmail(normalized)) {
+      emit(state.copyWith(error: 'Введите корректный email'));
+      return;
+    }
+    emit(
+      state.copyWith(savingEmail: true, clearError: true, clearSaved: true),
+    );
+    try {
+      final session = await _auth.readSession();
+      if (session == null || session.token.isEmpty) {
+        throw StateError('Нет активной сессии');
+      }
+      await _auth.saveSession(
+        Session(
+          token: session.token,
+          userId: session.userId,
+          email: normalized,
+        ),
+      );
+      emit(
+        state.copyWith(
+          savingEmail: false,
+          savedKind: SettingsSaveKind.email,
+          email: normalized,
+        ),
+      );
+    } catch (e) {
+      emit(state.copyWith(savingEmail: false, error: _message(e)));
+    }
+  }
+
+  bool _isValidEmail(String value) {
+    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value);
+  }
+
+  Future<void> logout() async {
+    if (state.loggingOut) return;
+    emit(state.copyWith(loggingOut: true, clearError: true));
+    try {
+      await _logout();
+      emit(state.copyWith(loggingOut: false, loggedOut: true));
+    } catch (e) {
+      emit(state.copyWith(loggingOut: false, error: _message(e)));
     }
   }
 

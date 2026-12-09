@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -13,10 +15,12 @@ class GroupInfoScreen extends StatelessWidget {
     super.key,
     required this.topicId,
     required this.title,
+    this.embedded = false,
   });
 
   final String topicId;
   final String title;
+  final bool embedded;
 
   Future<void> _confirmLeave(BuildContext context) async {
     final l10n = context.l10n;
@@ -115,115 +119,144 @@ class GroupInfoScreen extends StatelessWidget {
       child: BlocListener<GroupInfoCubit, GroupInfoState>(
         listenWhen: (prev, next) => !prev.left && next.left,
         listener: (context, state) {
+          if (Navigator.of(context).canPop()) {
+            Navigator.of(context).pop();
+          }
           context.go('/home');
         },
-        child: AppScaffold(
-          title: title,
-          actions: [
-            BlocBuilder<GroupInfoCubit, GroupInfoState>(
+        child: Builder(
+          builder: (context) {
+            final actions = [
+              BlocBuilder<GroupInfoCubit, GroupInfoState>(
+                builder: (context, state) {
+                  final cubit = context.read<GroupInfoCubit>();
+                  if (!cubit.canInvite) {
+                    return const SizedBox.shrink();
+                  }
+                  return IconButton(
+                    tooltip: l10n.inviteMember,
+                    onPressed: state.busy ? null : () => _invite(context),
+                    icon: const Icon(Icons.person_add_alt_1),
+                  );
+                },
+              ),
+            ];
+            final body = BlocBuilder<GroupInfoCubit, GroupInfoState>(
               builder: (context, state) {
                 final cubit = context.read<GroupInfoCubit>();
-                if (!cubit.canInvite) {
-                  return const SizedBox.shrink();
+                if (state.loading && state.members.isEmpty) {
+                  return const Center(child: CircularProgressIndicator());
                 }
-                
-                return IconButton(
-                  tooltip: l10n.inviteMember,
-                  onPressed: state.busy ? null : () => _invite(context),
-                  icon: const Icon(Icons.person_add_alt_1),
-                );
-              },
-            ),
-          ],
-          body: BlocBuilder<GroupInfoCubit, GroupInfoState>(
-            builder: (context, state) {
-              final cubit = context.read<GroupInfoCubit>();
-              if (state.loading && state.members.isEmpty) {
-                return const Center(child: CircularProgressIndicator());
-              }
 
-              return Column(
-                children: [
-                  if (state.error != null)
-                    MaterialBanner(
-                      content: Text(state.error!),
-                      actions: [
-                        TextButton(
-                          onPressed: () => cubit.load(),
-                          child: Text(l10n.retry),
-                        ),
-                      ],
-                    ),
-                  Expanded(
-                    child: ListView.separated(
-                      itemCount: state.members.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final member = state.members[index];
-                        final isMe = member.userId == cubit.myUserId;
-                        final subtitle = [
-                          if (member.isOwner) l10n.owner,
-                          if (member.username != null) '@${member.username}',
-                          if (isMe) l10n.you,
-                        ].join(' · ');
-                        return ListTile(
-                          leading: const Icon(Icons.person),
-                          title: Text(member.title),
-                          subtitle: subtitle.isEmpty ? null : Text(subtitle),
-                          trailing: cubit.canKick(member)
-                              ? IconButton(
-                                  tooltip: l10n.kickMember,
-                                  onPressed: state.busy
-                                      ? null
-                                      : () => _confirmKick(
-                                          context,
-                                          member.userId,
-                                          member.title,
-                                        ),
-                                  icon: const Icon(Icons.person_remove),
-                                )
-                              : null,
-                        );
-                      },
-                    ),
-                  ),
-                  SafeArea(
-                    top: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (cubit.canDeleteGroup)
-                            OutlinedButton(
-                              onPressed: state.busy
-                                  ? null
-                                  : () => _confirmDelete(context),
-                              child: Text(l10n.deleteGroup),
-                            ),
-                          const SizedBox(height: 8),
-                          FilledButton(
-                            onPressed: state.busy
-                                ? null
-                                : () => _confirmLeave(context),
-                            child: state.busy
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : Text(l10n.leaveGroup),
+                return Column(
+                  children: [
+                    if (state.error != null)
+                      MaterialBanner(
+                        content: Text(state.error!),
+                        actions: [
+                          TextButton(
+                            onPressed: () => cubit.load(),
+                            child: Text(l10n.retry),
                           ),
                         ],
                       ),
+                    Expanded(
+                      child: ListView.separated(
+                        itemCount: state.members.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final member = state.members[index];
+                          final isMe = member.userId == cubit.myUserId;
+                          final subtitle = [
+                            if (member.isOwner) l10n.owner,
+                            if (member.username != null) '@${member.username}',
+                            if (isMe) l10n.you,
+                          ].join(' · ');
+                          return ListTile(
+                            leading: const Icon(Icons.person),
+                            title: Text(member.title),
+                            subtitle: subtitle.isEmpty ? null : Text(subtitle),
+                            trailing: cubit.canKick(member)
+                                ? IconButton(
+                                    tooltip: l10n.kickMember,
+                                    onPressed: state.busy
+                                        ? null
+                                        : () => _confirmKick(
+                                            context,
+                                            member.userId,
+                                            member.title,
+                                          ),
+                                    icon: const Icon(Icons.person_remove),
+                                  )
+                                : null,
+                          );
+                        },
+                      ),
+                    ),
+                    SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (cubit.canDeleteGroup)
+                              OutlinedButton(
+                                onPressed: state.busy
+                                    ? null
+                                    : () => _confirmDelete(context),
+                                child: Text(l10n.deleteGroup),
+                              ),
+                            const SizedBox(height: 8),
+                            FilledButton(
+                              onPressed: state.busy
+                                  ? null
+                                  : () => _confirmLeave(context),
+                              child: state.busy
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : Text(l10n.leaveGroup),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+            if (embedded) {
+              return Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                        ),
+                        ...actions,
+                      ],
                     ),
                   ),
+                  Expanded(child: body),
                 ],
               );
-            },
-          ),
+            }
+            return AppScaffold(
+              title: title,
+              actions: actions,
+              body: body,
+            );
+          },
         ),
       ),
     );
@@ -244,16 +277,21 @@ class _InviteSheetState extends State<_InviteSheet> {
   List<SearchHit> _results = const [];
   bool _loading = false;
   String? _error;
+  Timer? _debounce;
+  int _gen = 0;
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
-  Future<void> _search(String query) async {
+  void _onQueryChanged(String query) {
+    _debounce?.cancel();
     final trimmed = query.trim();
     if (trimmed.isEmpty) {
+      _gen++;
       setState(() {
         _results = const [];
         _error = null;
@@ -265,9 +303,16 @@ class _InviteSheetState extends State<_InviteSheet> {
       _loading = true;
       _error = null;
     });
+    final gen = ++_gen;
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      unawaited(_search(trimmed, gen));
+    });
+  }
+
+  Future<void> _search(String query, int gen) async {
     try {
-      final hits = await getIt<SearchContacts>()(trimmed);
-      if (!mounted) return;
+      final hits = await getIt<SearchContacts>()(query);
+      if (!mounted || gen != _gen) return;
       setState(() {
         _results = hits
             .where((h) => !widget.excludeUserIds.contains(h.topicId))
@@ -275,7 +320,7 @@ class _InviteSheetState extends State<_InviteSheet> {
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || gen != _gen) return;
       setState(() {
         _loading = false;
         _error = e.toString();
@@ -305,7 +350,7 @@ class _InviteSheetState extends State<_InviteSheet> {
                   border: const OutlineInputBorder(),
                   isDense: true,
                 ),
-                onChanged: _search,
+                onChanged: _onQueryChanged,
               ),
             ),
             if (_loading) const LinearProgressIndicator(minHeight: 2),

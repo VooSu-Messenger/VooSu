@@ -25,7 +25,41 @@
   },
   "resendAgain": "Отправить снова",
   "chats": "Чаты",
+  "foldersAll": "Все",
+  "editFolders": "Папки",
+  "foldersHint": "Создавайте папки и добавляйте в них чаты из меню чата",
+  "noFolders": "Папок пока нет",
+  "createFolder": "Новая папка",
+  "renameFolder": "Переименовать",
+  "deleteFolder": "Удалить папку",
+  "deleteFolderConfirm": "Удалить папку «{name}»?",
+  "@deleteFolderConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "folderName": "Название папки",
+  "folderChatsCount": "{count, plural, =0{Нет чатов} one{{count} чат} few{{count} чата} many{{count} чатов} other{{count} чата}}",
+  "@folderChatsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addToFolder": "В папку",
+  "emailEmpty": "Email не задан",
+  "emailChangeHint": "Email используется для входа. Изменение сохраняется на этом устройстве",
+  "saveEmail": "Сохранить",
+  "emailSaved": "Email сохранён",
   "search": "Поиск",
+  "searchSectionChats": "Чаты",
+  "searchSectionPeople": "Пользователи",
+  "searchSectionGroups": "Группы",
+  "searchSectionMessages": "Сообщения",
+  "searchOfflineHint": "Офлайн: локальные чаты и кэш пользователей",
   "settings": "Настройки",
   "logout": "Выйти",
   "retry": "Повторить",
@@ -58,17 +92,25 @@
   "nameVisibilityHint": "Как вас видят в чатах и поиске",
   "name": "Имя",
   "surname": "Фамилия",
-  "saveName": "Сохранить имя",
-  "usernameSection": "Имя пользователя",
+  "saveName": "Сохранить",
   "usernameRulesHint": "Уникальный логин для поиска: латиница, цифры и _",
-  "username": "Username",
-  "usernameFieldHint": "Как вас называть",
-  "saveUsername": "Сохранить username",
+  "username": "Имя пользователя",
+  "saveUsername": "Сохранить",
   "nameSaved": "Имя и фамилия сохранены",
   "usernameSaved": "Имя пользователя сохранено",
+  "accountSection": "Аккаунт",
+  "logoutConfirm": "Выйти из аккаунта?",
   "noMessages": "Нет сообщений",
   "messageHint": "Сообщение",
   "typing": "печатает...",
   "deleteMessage": "Удалить",
-  "deleteMessageConfirm": "Удалить это сообщение?"
+  "deleteMessageConfirm": "Удалить это сообщение?",
+  "connectionLost": "Нет соединения",
+  "reconnecting": "Подключение...",
+  "draft": "Черновик",
+  "online": "в сети",
+  "lastSeenPlaceholder": "был(а) недавно",
+  "peerProfile": "Профиль",
+  "selectChat": "Выберите чат",
+  "composerLocked": "Нельзя отправить сообщение"
 }

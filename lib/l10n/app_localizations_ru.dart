@@ -47,7 +47,82 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chats => 'Чаты';
 
   @override
+  String get foldersAll => 'Все';
+
+  @override
+  String get editFolders => 'Папки';
+
+  @override
+  String get foldersHint =>
+      'Создавайте папки и добавляйте в них чаты из меню чата';
+
+  @override
+  String get noFolders => 'Папок пока нет';
+
+  @override
+  String get createFolder => 'Новая папка';
+
+  @override
+  String get renameFolder => 'Переименовать';
+
+  @override
+  String get deleteFolder => 'Удалить папку';
+
+  @override
+  String deleteFolderConfirm(String name) {
+    return 'Удалить папку «$name»?';
+  }
+
+  @override
+  String get folderName => 'Название папки';
+
+  @override
+  String folderChatsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count чата',
+      many: '$count чатов',
+      few: '$count чата',
+      one: '$count чат',
+      zero: 'Нет чатов',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get addToFolder => 'В папку';
+
+  @override
+  String get emailEmpty => 'Email не задан';
+
+  @override
+  String get emailChangeHint =>
+      'Email используется для входа. Изменение сохраняется на этом устройстве';
+
+  @override
+  String get saveEmail => 'Сохранить';
+
+  @override
+  String get emailSaved => 'Email сохранён';
+
+  @override
   String get search => 'Поиск';
+
+  @override
+  String get searchSectionChats => 'Чаты';
+
+  @override
+  String get searchSectionPeople => 'Пользователи';
+
+  @override
+  String get searchSectionGroups => 'Группы';
+
+  @override
+  String get searchSectionMessages => 'Сообщения';
+
+  @override
+  String get searchOfflineHint => 'Офлайн: локальные чаты и кэш пользователей';
 
   @override
   String get settings => 'Настройки';
@@ -127,29 +202,29 @@ class AppLocalizationsRu extends AppLocalizations {
   String get surname => 'Фамилия';
 
   @override
-  String get saveName => 'Сохранить имя';
-
-  @override
-  String get usernameSection => 'Имя пользователя';
+  String get saveName => 'Сохранить';
 
   @override
   String get usernameRulesHint =>
       'Уникальный логин для поиска: латиница, цифры и _';
 
   @override
-  String get username => 'Username';
+  String get username => 'Имя пользователя';
 
   @override
-  String get usernameFieldHint => 'Как вас называть';
-
-  @override
-  String get saveUsername => 'Сохранить username';
+  String get saveUsername => 'Сохранить';
 
   @override
   String get nameSaved => 'Имя и фамилия сохранены';
 
   @override
   String get usernameSaved => 'Имя пользователя сохранено';
+
+  @override
+  String get accountSection => 'Аккаунт';
+
+  @override
+  String get logoutConfirm => 'Выйти из аккаунта?';
 
   @override
   String get noMessages => 'Нет сообщений';
@@ -165,4 +240,28 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deleteMessageConfirm => 'Удалить это сообщение?';
+
+  @override
+  String get connectionLost => 'Нет соединения';
+
+  @override
+  String get reconnecting => 'Подключение...';
+
+  @override
+  String get draft => 'Черновик';
+
+  @override
+  String get online => 'в сети';
+
+  @override
+  String get lastSeenPlaceholder => 'был(а) недавно';
+
+  @override
+  String get peerProfile => 'Профиль';
+
+  @override
+  String get selectChat => 'Выберите чат';
+
+  @override
+  String get composerLocked => 'Нельзя отправить сообщение';
 }

@@ -54,7 +54,9 @@ class VooSuSdkGateway {
     _reconnectTimer?.cancel();
     _status.add(ConnectionStatus.connecting);
     try {
-      await _client.connect(authToken: authToken);
+      await _client
+          .connect(authToken: authToken)
+          .timeout(const Duration(seconds: 12));
       _status.add(ConnectionStatus.connected);
       _reconnectAttempt = 0;
     } catch (_) {

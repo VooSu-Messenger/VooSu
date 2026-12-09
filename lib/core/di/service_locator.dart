@@ -3,8 +3,11 @@ import 'package:get_it/get_it.dart';
 import 'package:voosu/core/config/app_config.dart';
 import 'package:voosu/data/data_sources/local/secure_token_storage.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
+import 'package:voosu/data/local/chat_folders_store.dart';
+import 'package:voosu/data/local/draft_store.dart';
 import 'package:voosu/data/local/local_message_database.dart';
 import 'package:voosu/data/local/outbox_worker.dart';
+import 'package:voosu/data/local/people_search_cache.dart';
 import 'package:voosu/data/push/push_notification_service.dart';
 import 'package:voosu/data/repositories/auth_repository_impl.dart';
 import 'package:voosu/data/repositories/chat_repository_impl.dart';
@@ -27,6 +30,7 @@ import 'package:voosu/domain/usecases/chat/leave_chat.dart';
 import 'package:voosu/domain/usecases/chat/list_group_members.dart';
 import 'package:voosu/domain/usecases/chat/load_earlier_messages.dart';
 import 'package:voosu/domain/usecases/chat/observe_messages.dart';
+import 'package:voosu/domain/usecases/chat/observe_peer_online.dart';
 import 'package:voosu/domain/usecases/chat/observe_typing.dart';
 import 'package:voosu/domain/usecases/chat/send_message.dart';
 import 'package:voosu/domain/usecases/chat/send_typing.dart';
@@ -38,6 +42,7 @@ import 'package:voosu/domain/usecases/profile/get_profile.dart';
 import 'package:voosu/domain/usecases/profile/update_profile_name.dart';
 import 'package:voosu/domain/usecases/profile/update_username.dart';
 import 'package:voosu/domain/usecases/search/search_contacts.dart';
+import 'package:voosu/domain/usecases/search/search_messages.dart';
 import 'package:voosu/presentation/screens/chat/chat_cubit.dart';
 import 'package:voosu/presentation/screens/chats/chats_cubit.dart';
 import 'package:voosu/presentation/screens/group/group_info_cubit.dart';
@@ -62,6 +67,9 @@ Future<void> setupServiceLocator(AppConfig config) async {
       ),
     )
     ..registerSingleton<LocalMessageDatabase>(db)
+    ..registerSingleton<DraftStore>(DraftStore())
+    ..registerSingleton<ChatFoldersStore>(ChatFoldersStore(prefs))
+    ..registerSingleton<PeopleSearchCache>(PeopleSearchCache(prefs))
     ..registerLazySingleton<VooSuSdkGateway>(
       () => VooSuSdkGateway(getIt<AppConfig>(), getIt<SecureTokenStorage>()),
     )
@@ -86,7 +94,11 @@ Future<void> setupServiceLocator(AppConfig config) async {
       ),
     )
     ..registerLazySingleton<SearchRepository>(
-      () => SearchRepositoryImpl(getIt()),
+      () => SearchRepositoryImpl(
+        getIt(),
+        getIt<LocalMessageDatabase>(),
+        getIt<PeopleSearchCache>(),
+      ),
     )
     ..registerLazySingleton<ProfileRepository>(
       () => ProfileRepositoryImpl(getIt()),
@@ -107,22 +119,30 @@ Future<void> setupServiceLocator(AppConfig config) async {
     ..registerFactory(() => DeleteGroup(getIt()))
     ..registerFactory(() => LoadEarlierMessages(getIt()))
     ..registerFactory(() => ObserveMessages(getIt()))
+    ..registerFactory(() => ObservePeerOnline(getIt()))
     ..registerFactory(() => ObserveTyping(getIt()))
     ..registerFactory(() => SendMessage(getIt()))
     ..registerFactory(() => SendTyping(getIt()))
     ..registerFactory(() => DeleteMessage(getIt()))
     ..registerFactory(() => SearchContacts(getIt()))
+    ..registerFactory(() => SearchMessages(getIt()))
     ..registerFactory(() => GetProfile(getIt()))
     ..registerFactory(() => UpdateProfileName(getIt()))
     ..registerFactory(() => UpdateUsername(getIt()))
-    ..registerFactory(() => ChatsCubit(getIt(), getIt(), getIt()))
-    ..registerFactory(() => SearchCubit(getIt()))
+    ..registerFactory(() => ChatsCubit(getIt(), getIt()))
     ..registerFactory(
-      () => SettingsCubit(getIt(), getIt(), getIt(), getIt()),
+      () => SearchCubit(getIt(), getIt(), getIt()),
+    )
+    ..registerFactory(
+      () => SettingsCubit(getIt(), getIt(), getIt(), getIt(), getIt()),
     )
     ..registerFactoryParam<ChatCubit, String, void>(
       (topicId, _) => ChatCubit(
         topicId,
+        getIt(),
+        getIt(),
+        getIt(),
+        getIt(),
         getIt(),
         getIt(),
         getIt(),

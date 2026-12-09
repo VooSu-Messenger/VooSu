@@ -6,5 +6,10 @@ class SearchContacts {
 
   final SearchRepository _repository;
 
-  Future<List<SearchHit>> call(String query) => _repository.search(query);
+  Future<List<SearchHit>> call(
+    String query, {
+    int limit = 20,
+    int offset = 0,
+  }) =>
+      _repository.search(query, limit: limit, offset: offset);
 }

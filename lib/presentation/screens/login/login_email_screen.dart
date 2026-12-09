@@ -65,19 +65,15 @@ class _LoginEmailScreenState extends State<LoginEmailScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  l10n.appTitle,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.displaySmall
-                      ?.copyWith(color: AppColors.text, height: 1.05),
-                ),
-                const SizedBox(height: 14),
-                Text(
                   l10n.loginOrCreateAccount,
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyLarge
-                      ?.copyWith(color: AppColors.textSecondary, height: 1.35),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                        height: 1.35,
+                        fontWeight: FontWeight.w500,
+                      ),
                 ),
-                const SizedBox(height: 40),
+                const SizedBox(height: 28),
                 TextField(
                   controller: _email,
                   focusNode: _focus,
@@ -91,27 +87,33 @@ class _LoginEmailScreenState extends State<LoginEmailScreen> {
                   onSubmitted: (_) => _submit(context),
                 ),
                 if (state.error != null) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   Text(
                     state.error!,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
                         ?.copyWith(color: AppColors.error),
                   ),
                 ],
                 const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: !state.canSubmit ? null : () => _submit(context),
-                  child: state.busy
-                      ? const SizedBox(
-                          height: 22,
-                          width: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(l10n.signIn),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed:
+                        !state.canSubmit ? null : () => _submit(context),
+                    child: state.busy
+                        ? const SizedBox(
+                            height: 22,
+                            width: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(l10n.signIn),
+                  ),
                 ),
               ],
             ),

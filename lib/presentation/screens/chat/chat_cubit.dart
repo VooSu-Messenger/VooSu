@@ -1,14 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:voosu/data/local/draft_store.dart';
 import 'package:voosu/domain/entities/chat_message.dart';
+import 'package:voosu/domain/entities/connection_status.dart';
 import 'package:voosu/domain/usecases/chat/delete_message.dart';
 import 'package:voosu/domain/usecases/chat/leave_chat.dart';
 import 'package:voosu/domain/usecases/chat/load_earlier_messages.dart';
 import 'package:voosu/domain/usecases/chat/observe_messages.dart';
+import 'package:voosu/domain/usecases/chat/observe_peer_online.dart';
 import 'package:voosu/domain/usecases/chat/observe_typing.dart';
 import 'package:voosu/domain/usecases/chat/send_message.dart';
 import 'package:voosu/domain/usecases/chat/send_typing.dart';
+import 'package:voosu/domain/usecases/connection/connect.dart';
+import 'package:voosu/domain/usecases/connection/watch_connection.dart';
 
 class ChatState {
   const ChatState({
@@ -20,6 +25,9 @@ class ChatState {
     this.leaving = false,
     this.left = false,
     this.peerTyping = false,
+    this.peerOnline = false,
+    this.connectionStatus = ConnectionStatus.connected,
+    this.composerLocked = false,
     this.error,
   });
 
@@ -31,6 +39,9 @@ class ChatState {
   final bool leaving;
   final bool left;
   final bool peerTyping;
+  final bool peerOnline;
+  final ConnectionStatus connectionStatus;
+  final bool composerLocked;
   final String? error;
 
   ChatState copyWith({
@@ -42,6 +53,9 @@ class ChatState {
     bool? leaving,
     bool? left,
     bool? peerTyping,
+    bool? peerOnline,
+    ConnectionStatus? connectionStatus,
+    bool? composerLocked,
     String? error,
     bool clearError = false,
   }) {
@@ -54,6 +68,9 @@ class ChatState {
       leaving: leaving ?? this.leaving,
       left: left ?? this.left,
       peerTyping: peerTyping ?? this.peerTyping,
+      peerOnline: peerOnline ?? this.peerOnline,
+      connectionStatus: connectionStatus ?? this.connectionStatus,
+      composerLocked: composerLocked ?? this.composerLocked,
       error: clearError ? null : (error ?? this.error),
     );
   }
@@ -69,6 +86,10 @@ class ChatCubit extends Cubit<ChatState> {
     this._sendTyping,
     this._observeTyping,
     this._deleteMessage,
+    this._observePeerOnline,
+    this._watchConnection,
+    this._connect,
+    this._drafts,
   ) : super(const ChatState());
 
   final String _topicId;
@@ -79,8 +100,15 @@ class ChatCubit extends Cubit<ChatState> {
   final SendTyping _sendTyping;
   final ObserveTyping _observeTyping;
   final DeleteMessage _deleteMessage;
+  final ObservePeerOnline _observePeerOnline;
+  final WatchConnection _watchConnection;
+  final Connect _connect;
+  final DraftStore _drafts;
+
   StreamSubscription<List<ChatMessage>>? _sub;
   StreamSubscription<void>? _typingSub;
+  StreamSubscription<bool>? _onlineSub;
+  StreamSubscription<ConnectionStatus>? _connectionSub;
   Timer? _typingClearTimer;
   Timer? _typingSendTimer;
   DateTime? _lastTypingSent;
@@ -89,7 +117,11 @@ class ChatCubit extends Cubit<ChatState> {
   static const _typingDisplayTtl = Duration(seconds: 4);
   static const _typingSendMinInterval = Duration(seconds: 2);
 
+  String get topicId => _topicId;
   bool get isGroup => _topicId.startsWith('grp');
+  DraftStore get drafts => _drafts;
+
+  String? initialDraft() => _drafts.get(_topicId);
 
   void start() {
     emit(
@@ -102,7 +134,10 @@ class ChatCubit extends Cubit<ChatState> {
     );
     _sub?.cancel();
     _typingSub?.cancel();
+    _onlineSub?.cancel();
+    _connectionSub?.cancel();
     _typingClearTimer?.cancel();
+
     _sub = _observeMessages(_topicId).listen(
       (messages) => emit(
         state.copyWith(messages: messages, loading: false, clearError: true),
@@ -119,9 +154,24 @@ class ChatCubit extends Cubit<ChatState> {
         }
       });
     });
+    if (!isGroup) {
+      _onlineSub = _observePeerOnline(_topicId).listen((online) {
+        if (state.peerOnline != online) {
+          emit(state.copyWith(peerOnline: online));
+        }
+      });
+    }
+    _connectionSub = _watchConnection().listen((status) {
+      if (!isClosed) {
+        emit(state.copyWith(connectionStatus: status));
+      }
+    });
   }
 
+  Future<void> retryConnect() => _connect();
+
   void onComposerChanged(String text) {
+    _drafts.set(_topicId, text);
     if (text.trim().isEmpty) return;
     final now = DateTime.now();
     final last = _lastTypingSent;
@@ -162,10 +212,17 @@ class ChatCubit extends Cubit<ChatState> {
 
   Future<void> send(String text) async {
     final trimmed = text.trim();
-    if (trimmed.isEmpty || state.sending) return;
-    emit(state.copyWith(sending: true, clearError: true, peerTyping: false));
+    if (trimmed.isEmpty || state.sending || state.composerLocked) return;
+    emit(
+      state.copyWith(
+        sending: true,
+        clearError: true,
+        peerTyping: false,
+      ),
+    );
     try {
       await _sendMessage(_topicId, trimmed);
+      _drafts.clear(_topicId);
       emit(state.copyWith(sending: false));
     } catch (e) {
       emit(state.copyWith(sending: false, error: e.toString()));
@@ -198,6 +255,8 @@ class ChatCubit extends Cubit<ChatState> {
     _typingClearTimer?.cancel();
     _typingSendTimer?.cancel();
     await _typingSub?.cancel();
+    await _onlineSub?.cancel();
+    await _connectionSub?.cancel();
     await _sub?.cancel();
     return super.close();
   }

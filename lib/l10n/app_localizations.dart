@@ -160,11 +160,131 @@ abstract class AppLocalizations {
   /// **'Чаты'**
   String get chats;
 
+  /// No description provided for @foldersAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все'**
+  String get foldersAll;
+
+  /// No description provided for @editFolders.
+  ///
+  /// In ru, this message translates to:
+  /// **'Папки'**
+  String get editFolders;
+
+  /// No description provided for @foldersHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Создавайте папки и добавляйте в них чаты из меню чата'**
+  String get foldersHint;
+
+  /// No description provided for @noFolders.
+  ///
+  /// In ru, this message translates to:
+  /// **'Папок пока нет'**
+  String get noFolders;
+
+  /// No description provided for @createFolder.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новая папка'**
+  String get createFolder;
+
+  /// No description provided for @renameFolder.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переименовать'**
+  String get renameFolder;
+
+  /// No description provided for @deleteFolder.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить папку'**
+  String get deleteFolder;
+
+  /// No description provided for @deleteFolderConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить папку «{name}»?'**
+  String deleteFolderConfirm(String name);
+
+  /// No description provided for @folderName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название папки'**
+  String get folderName;
+
+  /// No description provided for @folderChatsCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, =0{Нет чатов} one{{count} чат} few{{count} чата} many{{count} чатов} other{{count} чата}}'**
+  String folderChatsCount(int count);
+
+  /// No description provided for @addToFolder.
+  ///
+  /// In ru, this message translates to:
+  /// **'В папку'**
+  String get addToFolder;
+
+  /// No description provided for @emailEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Email не задан'**
+  String get emailEmpty;
+
+  /// No description provided for @emailChangeHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Email используется для входа. Изменение сохраняется на этом устройстве'**
+  String get emailChangeHint;
+
+  /// No description provided for @saveEmail.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранить'**
+  String get saveEmail;
+
+  /// No description provided for @emailSaved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Email сохранён'**
+  String get emailSaved;
+
   /// No description provided for @search.
   ///
   /// In ru, this message translates to:
   /// **'Поиск'**
   String get search;
+
+  /// No description provided for @searchSectionChats.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чаты'**
+  String get searchSectionChats;
+
+  /// No description provided for @searchSectionPeople.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пользователи'**
+  String get searchSectionPeople;
+
+  /// No description provided for @searchSectionGroups.
+  ///
+  /// In ru, this message translates to:
+  /// **'Группы'**
+  String get searchSectionGroups;
+
+  /// No description provided for @searchSectionMessages.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщения'**
+  String get searchSectionMessages;
+
+  /// No description provided for @searchOfflineHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Офлайн: локальные чаты и кэш пользователей'**
+  String get searchOfflineHint;
 
   /// No description provided for @settings.
   ///
@@ -319,14 +439,8 @@ abstract class AppLocalizations {
   /// No description provided for @saveName.
   ///
   /// In ru, this message translates to:
-  /// **'Сохранить имя'**
+  /// **'Сохранить'**
   String get saveName;
-
-  /// No description provided for @usernameSection.
-  ///
-  /// In ru, this message translates to:
-  /// **'Имя пользователя'**
-  String get usernameSection;
 
   /// No description provided for @usernameRulesHint.
   ///
@@ -337,19 +451,13 @@ abstract class AppLocalizations {
   /// No description provided for @username.
   ///
   /// In ru, this message translates to:
-  /// **'Username'**
+  /// **'Имя пользователя'**
   String get username;
-
-  /// No description provided for @usernameFieldHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'Как вас называть'**
-  String get usernameFieldHint;
 
   /// No description provided for @saveUsername.
   ///
   /// In ru, this message translates to:
-  /// **'Сохранить username'**
+  /// **'Сохранить'**
   String get saveUsername;
 
   /// No description provided for @nameSaved.
@@ -363,6 +471,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Имя пользователя сохранено'**
   String get usernameSaved;
+
+  /// No description provided for @accountSection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Аккаунт'**
+  String get accountSection;
+
+  /// No description provided for @logoutConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выйти из аккаунта?'**
+  String get logoutConfirm;
 
   /// No description provided for @noMessages.
   ///
@@ -393,6 +513,54 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Удалить это сообщение?'**
   String get deleteMessageConfirm;
+
+  /// No description provided for @connectionLost.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет соединения'**
+  String get connectionLost;
+
+  /// No description provided for @reconnecting.
+  ///
+  /// In ru, this message translates to:
+  /// **'Подключение...'**
+  String get reconnecting;
+
+  /// No description provided for @draft.
+  ///
+  /// In ru, this message translates to:
+  /// **'Черновик'**
+  String get draft;
+
+  /// No description provided for @online.
+  ///
+  /// In ru, this message translates to:
+  /// **'в сети'**
+  String get online;
+
+  /// No description provided for @lastSeenPlaceholder.
+  ///
+  /// In ru, this message translates to:
+  /// **'был(а) недавно'**
+  String get lastSeenPlaceholder;
+
+  /// No description provided for @peerProfile.
+  ///
+  /// In ru, this message translates to:
+  /// **'Профиль'**
+  String get peerProfile;
+
+  /// No description provided for @selectChat.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите чат'**
+  String get selectChat;
+
+  /// No description provided for @composerLocked.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нельзя отправить сообщение'**
+  String get composerLocked;
 }
 
 class _AppLocalizationsDelegate
