@@ -210,7 +210,6 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
     bool? lastFromMine,
     int? unread,
   }) async {
-
     await into(dialogRows).insert(
       DialogRowsCompanion.insert(
         topicId: topicId,
@@ -410,10 +409,9 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
   Future<void> deleteMessagesBySeq(String topicId, Iterable<int> seqs) async {
     final list = seqs.toList();
     if (list.isEmpty) return;
-    await (delete(messageRows)..where(
-          (m) => m.topicId.equals(topicId) & m.seq.isIn(list),
-        ))
-        .go();
+    await (delete(
+      messageRows,
+    )..where((m) => m.topicId.equals(topicId) & m.seq.isIn(list))).go();
     await refreshDialogPreviewFromLatest(topicId);
   }
 
@@ -444,9 +442,7 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
       final fromDialog = await dialogById(fromId);
       if (fromDialog != null) {
         final toDialog = await dialogById(toId);
-        await (delete(
-          dialogRows,
-        )..where((d) => d.topicId.equals(fromId))).go();
+        await (delete(dialogRows)..where((d) => d.topicId.equals(fromId))).go();
         if (toDialog == null) {
           await upsertDialog(
             topicId: toId,
@@ -492,9 +488,8 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
       final messages = await messagesForTopic(fromId);
       for (final m in messages) {
         final existingOnTarget =
-            await (select(messageRows)..where(
-                  (r) => r.topicId.equals(toId) & r.seq.equals(m.seq),
-                ))
+            await (select(messageRows)
+                  ..where((r) => r.topicId.equals(toId) & r.seq.equals(m.seq)))
                 .getSingleOrNull();
         if (existingOnTarget != null) {
           await (delete(
@@ -502,20 +497,14 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
           )..where((r) => r.clientId.equals(m.clientId))).go();
           continue;
         }
-        await (update(
-          messageRows,
-        )..where((r) => r.clientId.equals(m.clientId))).write(
-          MessageRowsCompanion(topicId: Value(toId)),
-        );
+        await (update(messageRows)..where((r) => r.clientId.equals(m.clientId)))
+            .write(MessageRowsCompanion(topicId: Value(toId)));
       }
 
       final outbox = await pendingOutbox(topicId: fromId);
       for (final o in outbox) {
-        await (update(
-          outboxRows,
-        )..where((r) => r.clientId.equals(o.clientId))).write(
-          OutboxRowsCompanion(topicId: Value(toId)),
-        );
+        await (update(outboxRows)..where((r) => r.clientId.equals(o.clientId)))
+            .write(OutboxRowsCompanion(topicId: Value(toId)));
       }
     });
   }

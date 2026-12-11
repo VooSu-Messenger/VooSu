@@ -561,6 +561,48 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Нельзя отправить сообщение'**
   String get composerLocked;
+
+  /// No description provided for @changePhoto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сменить фото'**
+  String get changePhoto;
+
+  /// No description provided for @removePhoto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить фото'**
+  String get removePhoto;
+
+  /// No description provided for @photoUpdated.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фото обновлено'**
+  String get photoUpdated;
+
+  /// No description provided for @photoRemoved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фото удалено'**
+  String get photoRemoved;
+
+  /// No description provided for @photoUploadFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось загрузить фото'**
+  String get photoUploadFailed;
+
+  /// No description provided for @choosePhoto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать фото'**
+  String get choosePhoto;
+
+  /// No description provided for @takePhoto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сделать фото'**
+  String get takePhoto;
 }
 
 class _AppLocalizationsDelegate

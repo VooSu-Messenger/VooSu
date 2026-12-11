@@ -33,7 +33,8 @@ Future<void> showChatInfoModal(
               Align(
                 alignment: Alignment.centerRight,
                 child: IconButton(
-                  tooltip: MaterialLocalizations.of(dialogContext).closeButtonTooltip,
+                  tooltip: MaterialLocalizations.of(dialogContext)
+                      .closeButtonTooltip,
                   onPressed: () => Navigator.of(dialogContext).pop(),
                   icon: const Icon(Icons.close),
                 ),

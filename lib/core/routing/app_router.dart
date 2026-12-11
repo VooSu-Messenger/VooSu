@@ -56,12 +56,8 @@ final GoRouter appRouter = GoRouter(
           builder: (context, state) {
             final id = Uri.decodeComponent(state.pathParameters['id']!);
             final title = state.uri.queryParameters['title'];
-            final decoded =
-                title != null ? Uri.decodeComponent(title) : id;
-            return ChatScreen(
-              topicId: id,
-              title: decoded,
-            );
+            final decoded = title != null ? Uri.decodeComponent(title) : id;
+            return ChatScreen(topicId: id, title: decoded);
           },
           routes: [
             GoRoute(

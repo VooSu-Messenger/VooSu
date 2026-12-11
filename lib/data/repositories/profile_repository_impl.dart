@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:voosu/core/errors/ctrl_messages.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
 import 'package:voosu/domain/entities/user.dart';
@@ -82,6 +84,51 @@ class ProfileRepositoryImpl implements ProfileRepository {
     return _userFromMe(me);
   }
 
+  @override
+  Future<User> updatePhoto({
+    required Uint8List bytes,
+    required String mime,
+    String name = '',
+  }) async {
+    final m = mime.trim().toLowerCase();
+    if (!m.startsWith('image/')) {
+      throw StateError('Выберите изображение (JPEG, PNG или WebP)');
+    }
+
+    final me = await _ensureMe();
+    final uploaded = await _client.uploadFile(bytes, mime: m, name: name);
+    final ctrl = await _client.setPhoto(uploaded.fileId) as sdk.CtrlMessage;
+    if (!CtrlMessages.isSuccess(ctrl.code)) {
+      throw StateError(CtrlMessages.messageFor(ctrl.code));
+    }
+
+    final user = _userFromMe(me);
+    return user.photoFileId == uploaded.fileId
+        ? user
+        : _copyWithPhoto(user, uploaded.fileId);
+  }
+
+  @override
+  Future<User> clearPhoto() async {
+    final me = await _ensureMe();
+    final ctrl = await _client.setPhoto(null) as sdk.CtrlMessage;
+    if (!CtrlMessages.isSuccess(ctrl.code)) {
+      throw StateError(CtrlMessages.messageFor(ctrl.code));
+    }
+
+    return _copyWithPhoto(_userFromMe(me), null);
+  }
+
+  User _copyWithPhoto(User user, String? fileId) {
+    return User(
+      id: user.id,
+      name: user.name,
+      surname: user.surname,
+      username: user.username,
+      photoFileId: fileId,
+    );
+  }
+
   User _userFromMe(sdk.Me me) {
     final public = me.public;
     return User(
@@ -89,6 +136,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
       name: _field(public, 'fn'),
       surname: _field(public, 'ln'),
       username: _field(public, 'un'),
+      photoFileId: _field(public, 'photo'),
     );
   }
 

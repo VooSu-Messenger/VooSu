@@ -112,5 +112,12 @@
   "lastSeenPlaceholder": "был(а) недавно",
   "peerProfile": "Профиль",
   "selectChat": "Выберите чат",
-  "composerLocked": "Нельзя отправить сообщение"
+  "composerLocked": "Нельзя отправить сообщение",
+  "changePhoto": "Сменить фото",
+  "removePhoto": "Удалить фото",
+  "photoUpdated": "Фото обновлено",
+  "photoRemoved": "Фото удалено",
+  "photoUploadFailed": "Не удалось загрузить фото",
+  "choosePhoto": "Выбрать фото",
+  "takePhoto": "Сделать фото"
 }

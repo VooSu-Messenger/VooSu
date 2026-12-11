@@ -64,11 +64,7 @@ class SearchRepositoryImpl implements SearchRepository {
     });
 
     try {
-      final ctrl = await fnd.searchUsers(
-        trimmed,
-        limit: limit,
-        offset: offset,
-      );
+      final ctrl = await fnd.searchUsers(trimmed, limit: limit, offset: offset);
       if (!CtrlMessages.isSuccess(ctrl.code)) {
         throw StateError(CtrlMessages.messageFor(ctrl.code));
       }

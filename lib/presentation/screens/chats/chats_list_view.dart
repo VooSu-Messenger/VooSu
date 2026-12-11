@@ -101,9 +101,8 @@ class _ChatsListViewState extends State<ChatsListView> {
     final l10n = context.l10n;
     final folders = _folders.folders;
     if (folders.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.noFolders)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.noFolders)));
       return;
     }
     await showModalBottomSheet<void>(
@@ -148,9 +147,8 @@ class _ChatsListViewState extends State<ChatsListView> {
 
   Future<void> _showChatMenu(BuildContext context, Chat chat) async {
     if (_folders.folders.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.noFolders)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.noFolders)));
       return;
     }
     await _pickFoldersForChat(context, chat);
@@ -168,9 +166,7 @@ class _ChatsListViewState extends State<ChatsListView> {
           child: Text(
             l10n.noChats,
             textAlign: TextAlign.center,
-            style: Theme.of(context)
-                .textTheme
-                .bodyLarge
+            style: Theme.of(context).textTheme.bodyLarge
                 ?.copyWith(color: AppColors.textSecondary),
           ),
         ),
@@ -180,9 +176,7 @@ class _ChatsListViewState extends State<ChatsListView> {
       return Center(
         child: Text(
           l10n.nothingFound,
-          style: Theme.of(context)
-              .textTheme
-              .bodyLarge
+          style: Theme.of(context).textTheme.bodyLarge
               ?.copyWith(color: AppColors.textSecondary),
         ),
       );
@@ -260,8 +254,8 @@ class _ChatsListViewState extends State<ChatsListView> {
               );
             }
 
-            final hasFolders = FeatureFlags.foldersEnabled &&
-                _folders.folders.isNotEmpty;
+            final hasFolders =
+                FeatureFlags.foldersEnabled && _folders.folders.isNotEmpty;
 
             return Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -286,22 +280,27 @@ class _ChatsListViewState extends State<ChatsListView> {
                                 textInputAction: TextInputAction.search,
                                 decoration: InputDecoration(
                                   hintText: l10n.search,
-                                  prefixIcon:
-                                      const Icon(Icons.search, size: 20),
+                                  prefixIcon: const Icon(
+                                    Icons.search,
+                                    size: 20,
+                                  ),
                                   suffixIcon:
                                       ValueListenableBuilder<TextEditingValue>(
-                                    valueListenable: _searchController,
-                                    builder: (context, value, _) {
-                                      if (value.text.isEmpty) {
-                                        return const SizedBox.shrink();
-                                      }
-                                      return IconButton(
-                                        tooltip: l10n.cancel,
-                                        onPressed: _clearSearch,
-                                        icon: const Icon(Icons.close, size: 18),
-                                      );
-                                    },
-                                  ),
+                                        valueListenable: _searchController,
+                                        builder: (context, value, _) {
+                                          if (value.text.isEmpty) {
+                                            return const SizedBox.shrink();
+                                          }
+                                          return IconButton(
+                                            tooltip: l10n.cancel,
+                                            onPressed: _clearSearch,
+                                            icon: const Icon(
+                                              Icons.close,
+                                              size: 18,
+                                            ),
+                                          );
+                                        },
+                                      ),
                                   isDense: true,
                                   contentPadding: const EdgeInsets.symmetric(
                                     horizontal: 12,
@@ -397,8 +396,8 @@ class _ChatRowState extends State<_ChatRow> {
     final bg = widget.selected
         ? AppColors.accent.withValues(alpha: 0.16)
         : _hovered
-            ? AppColors.bgElevated.withValues(alpha: 0.55)
-            : Colors.transparent;
+        ? AppColors.bgElevated.withValues(alpha: 0.55)
+        : Colors.transparent;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -436,9 +435,7 @@ class _ChatRowState extends State<_ChatRow> {
                         if (widget.timeLabel.isNotEmpty)
                           Text(
                             widget.timeLabel,
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelSmall
+                            style: Theme.of(context).textTheme.labelSmall
                                 ?.copyWith(color: AppColors.textSecondary),
                           ),
                       ],
@@ -463,9 +460,7 @@ class _ChatRowState extends State<_ChatRow> {
                               ),
                             TextSpan(
                               text: widget.preview,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
+                              style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(color: AppColors.textSecondary),
                             ),
                           ],

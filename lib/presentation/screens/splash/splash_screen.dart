@@ -49,10 +49,7 @@ class SplashScreen extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [
-                  AppColors.bgRail,
-                  AppColors.bgChat,
-                ],
+                colors: [AppColors.bgRail, AppColors.bgChat],
               ),
             ),
             child: Center(
@@ -73,10 +70,10 @@ class SplashScreen extends StatelessWidget {
                     Text(
                       context.l10n.appTitle,
                       style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.8,
-                            color: AppColors.text,
-                          ),
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.8,
+                        color: AppColors.text,
+                      ),
                     ),
                     const SizedBox(height: 28),
                     const SizedBox(

@@ -1,12 +1,18 @@
+import 'dart:typed_data';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:voosu/data/local/avatar_cache.dart';
 import 'package:voosu/domain/entities/session.dart';
 import 'package:voosu/domain/repositories/auth_repository.dart';
 import 'package:voosu/domain/usecases/auth/logout.dart';
+import 'package:voosu/domain/usecases/profile/clear_profile_photo.dart';
 import 'package:voosu/domain/usecases/profile/get_profile.dart';
 import 'package:voosu/domain/usecases/profile/update_profile_name.dart';
+import 'package:voosu/domain/usecases/profile/update_profile_photo.dart';
 import 'package:voosu/domain/usecases/profile/update_username.dart';
 
-enum SettingsSaveKind { none, name, username, email }
+enum SettingsSaveKind { none, name, username, email, photo, photoRemoved }
 
 class SettingsState {
   const SettingsState({
@@ -20,6 +26,10 @@ class SettingsState {
     this.savingEmail = false,
     this.loggingOut = false,
     this.loggedOut = false,
+    this.photoFileId,
+    this.uploadingPhoto = false,
+    this.photoPreview,
+    this.photoError,
     this.savedKind = SettingsSaveKind.none,
     this.error,
   });
@@ -34,6 +44,10 @@ class SettingsState {
   final bool savingEmail;
   final bool loggingOut;
   final bool loggedOut;
+  final String? photoFileId;
+  final bool uploadingPhoto;
+  final Uint8List? photoPreview;
+  final String? photoError;
   final SettingsSaveKind savedKind;
   final String? error;
 
@@ -48,6 +62,13 @@ class SettingsState {
     bool? savingEmail,
     bool? loggingOut,
     bool? loggedOut,
+    String? photoFileId,
+    bool clearPhotoFileId = false,
+    bool? uploadingPhoto,
+    Uint8List? photoPreview,
+    bool clearPhotoPreview = false,
+    String? photoError,
+    bool clearPhotoError = false,
     SettingsSaveKind? savedKind,
     String? error,
     bool clearError = false,
@@ -64,6 +85,12 @@ class SettingsState {
       savingEmail: savingEmail ?? this.savingEmail,
       loggingOut: loggingOut ?? this.loggingOut,
       loggedOut: loggedOut ?? this.loggedOut,
+      photoFileId: clearPhotoFileId ? null : (photoFileId ?? this.photoFileId),
+      uploadingPhoto: uploadingPhoto ?? this.uploadingPhoto,
+      photoPreview: clearPhotoPreview
+          ? null
+          : (photoPreview ?? this.photoPreview),
+      photoError: clearPhotoError ? null : (photoError ?? this.photoError),
       savedKind: clearSaved
           ? SettingsSaveKind.none
           : (savedKind ?? this.savedKind),
@@ -79,6 +106,9 @@ class SettingsCubit extends Cubit<SettingsState> {
     this._updateUsername,
     this._auth,
     this._logout,
+    this._updatePhoto,
+    this._clearPhoto,
+    this._avatars,
   ) : super(const SettingsState());
 
   final GetProfile _getProfile;
@@ -86,6 +116,10 @@ class SettingsCubit extends Cubit<SettingsState> {
   final UpdateUsername _updateUsername;
   final AuthRepository _auth;
   final Logout _logout;
+  final UpdateProfilePhoto _updatePhoto;
+  final ClearProfilePhoto _clearPhoto;
+  final AvatarCache _avatars;
+  final ImagePicker _picker = ImagePicker();
 
   Future<void> load() async {
     emit(state.copyWith(loading: true, clearError: true, clearSaved: true));
@@ -99,6 +133,8 @@ class SettingsCubit extends Cubit<SettingsState> {
           surname: user.surname ?? '',
           username: user.username ?? '',
           email: session?.email ?? '',
+          photoFileId: user.photoFileId,
+          clearPhotoFileId: user.photoFileId == null,
         ),
       );
     } catch (e) {
@@ -168,9 +204,7 @@ class SettingsCubit extends Cubit<SettingsState> {
       emit(state.copyWith(error: 'Введите корректный email'));
       return;
     }
-    emit(
-      state.copyWith(savingEmail: true, clearError: true, clearSaved: true),
-    );
+    emit(state.copyWith(savingEmail: true, clearError: true, clearSaved: true));
     try {
       final session = await _auth.readSession();
       if (session == null || session.token.isEmpty) {
@@ -193,6 +227,132 @@ class SettingsCubit extends Cubit<SettingsState> {
     } catch (e) {
       emit(state.copyWith(savingEmail: false, error: _message(e)));
     }
+  }
+
+  bool get _busy =>
+      state.savingName ||
+      state.savingUsername ||
+      state.savingEmail ||
+      state.uploadingPhoto ||
+      state.loggingOut;
+
+  Future<void> changePhoto({ImageSource source = ImageSource.gallery}) async {
+    if (_busy) return;
+    emit(
+      state.copyWith(clearPhotoError: true, clearSaved: true, clearError: true),
+    );
+
+    final Uint8List bytes;
+    final String name;
+    try {
+      final file = await _picker.pickImage(
+        source: source,
+        maxWidth: 1280,
+        imageQuality: 85,
+      );
+      if (file == null) {
+        return;
+      }
+
+      bytes = await file.readAsBytes();
+      name = file.name;
+    } catch (_) {
+      emit(state.copyWith(photoError: ''));
+      return;
+    }
+
+    final mime = _sniffImageMime(bytes);
+    if (mime == null) {
+      emit(
+        state.copyWith(photoError: 'Выберите изображение (JPEG, PNG или WebP)'),
+      );
+      return;
+    }
+
+    final oldId = state.photoFileId;
+    emit(state.copyWith(uploadingPhoto: true, photoPreview: bytes));
+    try {
+      final user = await _updatePhoto(bytes: bytes, mime: mime, name: name);
+      final newId = user.photoFileId;
+      if (newId != null) {
+        await _avatars.put(newId, bytes);
+      }
+
+      if (oldId != null && oldId != newId) {
+        await _avatars.remove(oldId);
+      }
+      _avatars.notifyOwnPhotoChanged(newId);
+      emit(
+        state.copyWith(
+          uploadingPhoto: false,
+          clearPhotoPreview: true,
+          photoFileId: newId,
+          clearPhotoFileId: newId == null,
+          savedKind: SettingsSaveKind.photo,
+        ),
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          uploadingPhoto: false,
+          clearPhotoPreview: true,
+          photoError: _message(e),
+        ),
+      );
+    }
+  }
+
+  Future<void> removePhoto() async {
+    if (_busy) {
+      return;
+    }
+
+    final oldId = state.photoFileId;
+    emit(
+      state.copyWith(
+        uploadingPhoto: true,
+        clearPhotoError: true,
+        clearSaved: true,
+        clearError: true,
+      ),
+    );
+    try {
+      await _clearPhoto();
+      if (oldId != null) await _avatars.remove(oldId);
+      _avatars.notifyOwnPhotoChanged(null);
+      emit(
+        state.copyWith(
+          uploadingPhoto: false,
+          clearPhotoFileId: true,
+          clearPhotoPreview: true,
+          savedKind: SettingsSaveKind.photoRemoved,
+        ),
+      );
+    } catch (e) {
+      emit(state.copyWith(uploadingPhoto: false, photoError: _message(e)));
+    }
+  }
+
+  String? _sniffImageMime(Uint8List b) {
+    if (b.length >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) {
+      return 'image/jpeg';
+    }
+
+    if (b.length >= 8 &&
+        b[0] == 0x89 &&
+        b[1] == 0x50 &&
+        b[2] == 0x4E &&
+        b[3] == 0x47) {
+      return 'image/png';
+    }
+
+    if (b.length >= 12 &&
+        String.fromCharCodes(b.sublist(0, 4)) == 'RIFF' &&
+        String.fromCharCodes(b.sublist(8, 12)) == 'WEBP') {
+      return 'image/webp';
+    }
+
+    return null;
   }
 
   bool _isValidEmail(String value) {

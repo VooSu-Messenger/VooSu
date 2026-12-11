@@ -53,13 +53,15 @@ class PeopleSearchCache {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return const [];
     final bare = q.startsWith('@') ? q.substring(1) : q;
-    return read().where((h) {
-      if (h.title.toLowerCase().contains(q) ||
-          h.title.toLowerCase().contains(bare)) {
-        return true;
-      }
-      final un = h.username?.toLowerCase() ?? '';
-      return un.contains(bare) || un.contains(q);
-    }).toList(growable: false);
+    return read()
+        .where((h) {
+          if (h.title.toLowerCase().contains(q) ||
+              h.title.toLowerCase().contains(bare)) {
+            return true;
+          }
+          final un = h.username?.toLowerCase() ?? '';
+          return un.contains(bare) || un.contains(q);
+        })
+        .toList(growable: false);
   }
 }

@@ -23,21 +23,13 @@ class LoginScaffold extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              AppColors.bgRail,
-              AppColors.bgChat,
-            ],
+            colors: [AppColors.bgRail, AppColors.bgChat],
           ),
         ),
         child: SafeArea(
           child: Stack(
             children: [
-              if (leading != null)
-                Positioned(
-                  top: 4,
-                  left: 4,
-                  child: leading!,
-                ),
+              if (leading != null) Positioned(top: 4, left: 4, child: leading!),
               Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
@@ -63,9 +55,7 @@ class LoginScaffold extends StatelessWidget {
                               child: Text(
                                 l10n.appTitle,
                                 textAlign: TextAlign.center,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .displaySmall
+                                style: Theme.of(context).textTheme.displaySmall
                                     ?.copyWith(
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: -0.8,

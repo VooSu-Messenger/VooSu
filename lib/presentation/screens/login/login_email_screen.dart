@@ -68,10 +68,10 @@ class _LoginEmailScreenState extends State<LoginEmailScreen> {
                   l10n.loginOrCreateAccount,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: AppColors.textSecondary,
-                        height: 1.35,
-                        fontWeight: FontWeight.w500,
-                      ),
+                    color: AppColors.textSecondary,
+                    height: 1.35,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
                 const SizedBox(height: 28),
                 TextField(
@@ -91,9 +91,7 @@ class _LoginEmailScreenState extends State<LoginEmailScreen> {
                   Text(
                     state.error!,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodyMedium
+                    style: Theme.of(context).textTheme.bodyMedium
                         ?.copyWith(color: AppColors.error),
                   ),
                 ],
@@ -101,8 +99,7 @@ class _LoginEmailScreenState extends State<LoginEmailScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    onPressed:
-                        !state.canSubmit ? null : () => _submit(context),
+                    onPressed: !state.canSubmit ? null : () => _submit(context),
                     child: state.busy
                         ? const SizedBox(
                             height: 22,

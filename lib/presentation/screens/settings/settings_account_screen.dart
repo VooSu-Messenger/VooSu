@@ -6,6 +6,7 @@ import 'package:voosu/presentation/screens/settings/settings_edit_email_screen.d
 import 'package:voosu/presentation/screens/settings/settings_edit_name_screen.dart';
 import 'package:voosu/presentation/screens/settings/settings_edit_username_screen.dart';
 import 'package:voosu/presentation/screens/settings/settings_menu_tile.dart';
+import 'package:voosu/presentation/screens/settings/settings_photo_sheet.dart';
 import 'package:voosu/presentation/widgets/app_scaffold.dart';
 
 class SettingsAccountScreen extends StatelessWidget {
@@ -38,24 +39,33 @@ class SettingsAccountScreen extends StatelessWidget {
               SettingsSectionCard(
                 children: [
                   SettingsMenuTile(
+                    icon: Icons.photo_camera_outlined,
+                    title: l10n.changePhoto,
+                    trailing: state.uploadingPhoto
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : null,
+                    onTap: state.uploadingPhoto
+                        ? null
+                        : () => showChangePhotoSheet(context),
+                  ),
+                  SettingsMenuTile(
                     icon: Icons.badge_outlined,
                     title: l10n.nameAndSurname,
                     subtitle: displayName.isEmpty
                         ? l10n.nameVisibilityHint
                         : displayName,
-                    onTap: () => _open(
-                      context,
-                      const SettingsEditNameScreen(),
-                    ),
+                    onTap: () => _open(context, const SettingsEditNameScreen()),
                   ),
                   SettingsMenuTile(
                     icon: Icons.alternate_email_rounded,
                     title: l10n.username,
                     subtitle: username.isEmpty ? null : '@$username',
-                    onTap: () => _open(
-                      context,
-                      const SettingsEditUsernameScreen(),
-                    ),
+                    onTap: () =>
+                        _open(context, const SettingsEditUsernameScreen()),
                   ),
                   SettingsMenuTile(
                     icon: Icons.email_outlined,
@@ -64,10 +74,8 @@ class SettingsAccountScreen extends StatelessWidget {
                         ? l10n.emailEmpty
                         : state.email,
                     showDivider: false,
-                    onTap: () => _open(
-                      context,
-                      const SettingsEditEmailScreen(),
-                    ),
+                    onTap: () =>
+                        _open(context, const SettingsEditEmailScreen()),
                   ),
                 ],
               ),

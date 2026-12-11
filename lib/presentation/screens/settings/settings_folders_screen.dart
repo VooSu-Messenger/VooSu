@@ -45,9 +45,8 @@ class _SettingsFoldersScreenState extends State<SettingsFoldersScreen> {
       await _store.create(name);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_message(e))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_message(e))));
     }
   }
 
@@ -63,9 +62,8 @@ class _SettingsFoldersScreenState extends State<SettingsFoldersScreen> {
       await _store.rename(folder.id, name);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_message(e))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_message(e))));
     }
   }
 
@@ -124,8 +122,7 @@ class _SettingsFoldersScreenState extends State<SettingsFoldersScreen> {
               child: Text(l10n.cancel),
             ),
             FilledButton(
-              onPressed: () =>
-                  Navigator.of(dialogContext).pop(controller.text),
+              onPressed: () => Navigator.of(dialogContext).pop(controller.text),
               child: Text(confirmLabel),
             ),
           ],
@@ -164,9 +161,8 @@ class _SettingsFoldersScreenState extends State<SettingsFoldersScreen> {
         children: [
           Text(
             l10n.foldersHint,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 16),
           SettingsSectionCard(
@@ -176,9 +172,8 @@ class _SettingsFoldersScreenState extends State<SettingsFoldersScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
                   child: Text(
                     l10n.noFolders,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: AppColors.textSecondary),
                   ),
                 )
               else

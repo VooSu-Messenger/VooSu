@@ -30,9 +30,7 @@ class SettingsMenuTile extends StatelessWidget {
     final accent = destructive
         ? Theme.of(context).colorScheme.error
         : AppColors.accent;
-    final titleColor = destructive
-        ? Theme.of(context).colorScheme.error
-        : null;
+    final titleColor = destructive ? Theme.of(context).colorScheme.error : null;
 
     return Column(
       children: [
@@ -68,9 +66,8 @@ class SettingsMenuTile extends StatelessWidget {
                           subtitle!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: AppColors.textSecondary,
-                              ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.textSecondary),
                         ),
                       ],
                     ],
@@ -98,10 +95,7 @@ class SettingsMenuTile extends StatelessWidget {
 }
 
 class SettingsSectionCard extends StatelessWidget {
-  const SettingsSectionCard({
-    super.key,
-    required this.children,
-  });
+  const SettingsSectionCard({super.key, required this.children});
 
   final List<Widget> children;
 

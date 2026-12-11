@@ -251,11 +251,7 @@ class GroupInfoScreen extends StatelessWidget {
                 ],
               );
             }
-            return AppScaffold(
-              title: title,
-              actions: actions,
-              body: body,
-            );
+            return AppScaffold(title: title, actions: actions, body: body);
           },
         ),
       ),

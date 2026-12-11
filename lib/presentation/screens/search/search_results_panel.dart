@@ -57,9 +57,7 @@ class SearchResultsPanel extends StatelessWidget {
           return Center(
             child: Text(
               l10n.nothingFound,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyLarge
+              style: Theme.of(context).textTheme.bodyLarge
                   ?.copyWith(color: AppColors.textSecondary),
             ),
           );
@@ -73,9 +71,7 @@ class SearchResultsPanel extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
                 child: Text(
                   l10n.searchOfflineHint,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
+                  style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(color: AppColors.textSecondary),
                 ),
               ),
@@ -84,7 +80,8 @@ class SearchResultsPanel extends StatelessWidget {
               for (final chat in state.chats)
                 _HitRow(
                   title: chat.title,
-                  subtitle: chat.lastMessagePreview ??
+                  subtitle:
+                      chat.lastMessagePreview ??
                       (chat.username != null && chat.username!.isNotEmpty
                           ? '@${chat.username}'
                           : null),
@@ -174,10 +171,10 @@ class _SectionTitle extends StatelessWidget {
       child: Text(
         text.toUpperCase(),
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: AppColors.textSecondary,
-              letterSpacing: 0.6,
-              fontWeight: FontWeight.w600,
-            ),
+          color: AppColors.textSecondary,
+          letterSpacing: 0.6,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -224,9 +221,8 @@ class _HitRow extends StatelessWidget {
                       subtitle!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: AppColors.textSecondary),
                     ),
                   ],
                 ],

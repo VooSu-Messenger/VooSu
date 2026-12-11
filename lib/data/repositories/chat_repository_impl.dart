@@ -849,7 +849,8 @@ class ChatRepositoryImpl implements ChatRepository {
             lastMessagePreview: r.lastPreview.isEmpty ? null : r.lastPreview,
             username: r.username.isEmpty ? null : r.username,
             unread: r.unread < 0 ? 0 : r.unread,
-            online: !r.topicId.startsWith('grp') &&
+            online:
+                !r.topicId.startsWith('grp') &&
                 (_onlineByTopic[r.topicId] == true),
           ),
         )

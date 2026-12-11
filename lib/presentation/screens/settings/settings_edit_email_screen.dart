@@ -37,9 +37,8 @@ class _SettingsEditEmailScreenState extends State<SettingsEditEmailScreen> {
           prev.savedKind != next.savedKind &&
           next.savedKind == SettingsSaveKind.email,
       listener: (context, state) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.emailSaved)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.emailSaved)));
         Navigator.of(context).pop();
       },
       builder: (context, state) {
@@ -58,8 +57,8 @@ class _SettingsEditEmailScreenState extends State<SettingsEditEmailScreen> {
               Text(
                 l10n.emailChangeHint,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 16),
               TextField(

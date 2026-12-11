@@ -1,10 +1,17 @@
 class User {
-  const User({required this.id, this.name, this.surname, this.username});
+  const User({
+    required this.id,
+    this.name,
+    this.surname,
+    this.username,
+    this.photoFileId,
+  });
 
   final String id;
   final String? name;
   final String? surname;
   final String? username;
+  final String? photoFileId;
 
   String get displayName {
     final parts = <String>[

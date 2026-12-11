@@ -177,14 +177,17 @@ class SearchCubit extends Cubit<SearchState> {
     } catch (e) {
       if (gen != _requestGen) return;
       final msg = e.toString();
-      final offline = msg.contains('нет соединения') ||
+      final offline =
+          msg.contains('нет соединения') ||
           msg.contains('Socket') ||
           msg.contains('offline');
       emit(
         state.copyWith(
           loadingRemote: false,
           offline: offline,
-          error: msg.replaceFirst('Bad state: ', '').replaceFirst('Exception: ', ''),
+          error: msg
+              .replaceFirst('Bad state: ', '')
+              .replaceFirst('Exception: ', ''),
         ),
       );
     }

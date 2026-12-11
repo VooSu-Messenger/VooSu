@@ -264,4 +264,25 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get composerLocked => 'Нельзя отправить сообщение';
+
+  @override
+  String get changePhoto => 'Сменить фото';
+
+  @override
+  String get removePhoto => 'Удалить фото';
+
+  @override
+  String get photoUpdated => 'Фото обновлено';
+
+  @override
+  String get photoRemoved => 'Фото удалено';
+
+  @override
+  String get photoUploadFailed => 'Не удалось загрузить фото';
+
+  @override
+  String get choosePhoto => 'Выбрать фото';
+
+  @override
+  String get takePhoto => 'Сделать фото';
 }

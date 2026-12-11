@@ -69,11 +69,7 @@ class AppScaffold extends StatelessWidget {
 }
 
 class _AppBarTitle extends StatelessWidget {
-  const _AppBarTitle({
-    required this.title,
-    this.subtitle,
-    this.titleLeading,
-  });
+  const _AppBarTitle({required this.title, this.subtitle, this.titleLeading});
 
   final String title;
   final String? subtitle;
@@ -84,10 +80,7 @@ class _AppBarTitle extends StatelessWidget {
     final theme = Theme.of(context);
     return Row(
       children: [
-        if (titleLeading != null) ...[
-          titleLeading!,
-          const SizedBox(width: 10),
-        ],
+        if (titleLeading != null) ...[titleLeading!, const SizedBox(width: 10)],
         Expanded(
           child: subtitle == null || subtitle!.isEmpty
               ? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)

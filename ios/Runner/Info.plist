@@ -68,5 +68,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Выбор фото профиля</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Снимок для фото профиля</string>
 </dict>
 </plist>

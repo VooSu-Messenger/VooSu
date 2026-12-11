@@ -10,6 +10,5 @@ class SearchContacts {
     String query, {
     int limit = 20,
     int offset = 0,
-  }) =>
-      _repository.search(query, limit: limit, offset: offset);
+  }) => _repository.search(query, limit: limit, offset: offset);
 }

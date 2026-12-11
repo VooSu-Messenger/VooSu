@@ -16,8 +16,7 @@ class PressableScale extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final interactive =
-        enabled && (onTap != null || onLongPress != null);
+    final interactive = enabled && (onTap != null || onLongPress != null);
     if (!interactive) return child;
     return MouseRegion(
       cursor: SystemMouseCursors.click,

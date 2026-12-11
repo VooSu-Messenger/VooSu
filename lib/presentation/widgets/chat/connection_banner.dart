@@ -4,11 +4,7 @@ import 'package:voosu/core/theme/app_theme.dart';
 import 'package:voosu/domain/entities/connection_status.dart';
 
 class ConnectionBanner extends StatelessWidget {
-  const ConnectionBanner({
-    super.key,
-    required this.status,
-    this.onRetry,
-  });
+  const ConnectionBanner({super.key, required this.status, this.onRetry});
 
   final ConnectionStatus status;
   final VoidCallback? onRetry;
@@ -42,9 +38,8 @@ class ConnectionBanner extends StatelessWidget {
             Expanded(
               child: Text(
                 connecting ? l10n.reconnecting : l10n.connectionLost,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
+                style: Theme.of(context).textTheme.labelMedium
+                    ?.copyWith(color: AppColors.textSecondary),
               ),
             ),
             if (!connecting && onRetry != null)

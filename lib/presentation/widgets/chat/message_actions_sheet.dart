@@ -10,7 +10,8 @@ Future<void> showMessageActionsSheet({
   required Future<void> Function() onDelete,
 }) async {
   final l10n = context.l10n;
-  final canDelete = message.isMine &&
+  final canDelete =
+      message.isMine &&
       message.seq > 0 &&
       message.seq < kLocalSeqId &&
       message.status != MessageDeliveryStatus.queued &&

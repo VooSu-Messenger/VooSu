@@ -107,12 +107,11 @@ class _FolderItem extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: color,
-                        fontWeight:
-                            selected ? FontWeight.w600 : FontWeight.w400,
-                        fontSize: 10,
-                        height: 1.1,
-                      ),
+                    color: color,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    fontSize: 10,
+                    height: 1.1,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 AnimatedContainer(

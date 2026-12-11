@@ -177,9 +177,12 @@ class ChatCubit extends Cubit<ChatState> {
     final last = _lastTypingSent;
     if (last != null && now.difference(last) < _typingSendMinInterval) {
       _typingSendTimer?.cancel();
-      _typingSendTimer = Timer(_typingSendMinInterval - now.difference(last), () {
-        _emitTyping();
-      });
+      _typingSendTimer = Timer(
+        _typingSendMinInterval - now.difference(last),
+        () {
+          _emitTyping();
+        },
+      );
       return;
     }
     _emitTyping();
@@ -213,13 +216,7 @@ class ChatCubit extends Cubit<ChatState> {
   Future<void> send(String text) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || state.sending || state.composerLocked) return;
-    emit(
-      state.copyWith(
-        sending: true,
-        clearError: true,
-        peerTyping: false,
-      ),
-    );
+    emit(state.copyWith(sending: true, clearError: true, peerTyping: false));
     try {
       await _sendMessage(_topicId, trimmed);
       _drafts.clear(_topicId);

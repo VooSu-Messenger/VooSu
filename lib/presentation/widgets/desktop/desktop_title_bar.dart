@@ -114,10 +114,8 @@ class _DesktopTitleBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final titleStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
-      color: AppColors.textSecondary,
-      fontWeight: FontWeight.w600,
-    );
+    final titleStyle = Theme.of(context).textTheme.labelMedium
+        ?.copyWith(color: AppColors.textSecondary, fontWeight: FontWeight.w600);
 
     return Material(
       color: AppColors.bgRail,
@@ -214,8 +212,8 @@ class _WindowButtonState extends State<_WindowButton> {
     final bg = !_hovered
         ? Colors.transparent
         : widget.danger
-            ? AppColors.error.withValues(alpha: 0.9)
-            : AppColors.surfaceAlt.withValues(alpha: 0.7);
+        ? AppColors.error.withValues(alpha: 0.9)
+        : AppColors.surfaceAlt.withValues(alpha: 0.7);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),

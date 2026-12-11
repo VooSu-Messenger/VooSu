@@ -1,8 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/theme/app_theme.dart';
+import 'package:voosu/data/local/avatar_cache.dart';
 import 'package:voosu/presentation/widgets/skeleton.dart';
 
-class AvatarPlaceholder extends StatelessWidget {
+class AvatarPlaceholder extends StatefulWidget {
   const AvatarPlaceholder({
     super.key,
     required this.title,
@@ -10,6 +14,8 @@ class AvatarPlaceholder extends StatelessWidget {
     this.isGroup = false,
     this.online = false,
     this.loading = false,
+    this.photoFileId,
+    this.image,
   });
 
   final String title;
@@ -17,9 +23,59 @@ class AvatarPlaceholder extends StatelessWidget {
   final bool isGroup;
   final bool online;
   final bool loading;
+  final String? photoFileId;
+  final ImageProvider? image;
+
+  @override
+  State<AvatarPlaceholder> createState() => _AvatarPlaceholderState();
+}
+
+class _AvatarPlaceholderState extends State<AvatarPlaceholder> {
+  Uint8List? _bytes;
+  int _requestId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPhoto();
+  }
+
+  @override
+  void didUpdateWidget(AvatarPlaceholder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.photoFileId != widget.photoFileId) {
+      _bytes = null;
+      _loadPhoto();
+    }
+  }
+
+  Future<void> _loadPhoto() async {
+    final id = widget.photoFileId?.trim();
+    final request = ++_requestId;
+    if (id == null || id.isEmpty) {
+      return;
+    }
+
+    final bytes = await getIt<AvatarCache>().get(id);
+    if (!mounted || request != _requestId || bytes == null) {
+      return;
+    }
+
+    setState(() => _bytes = bytes);
+  }
+
+  ImageProvider? get _provider {
+    if (widget.image != null) {
+      return widget.image;
+    }
+
+    final bytes = _bytes;
+    return bytes == null ? null : MemoryImage(bytes);
+  }
 
   String get _initials {
-    final t = title.trim();
+    final isGroup = widget.isGroup;
+    final t = widget.title.trim();
     if (t.isEmpty) return isGroup ? 'G' : '?';
     final parts = t.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     if (parts.isEmpty) return isGroup ? 'G' : '?';
@@ -34,7 +90,9 @@ class AvatarPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (loading) {
+    final size = widget.size;
+    final image = _provider;
+    if (widget.loading) {
       return SkeletonBox(
         width: size,
         height: size,
@@ -61,16 +119,20 @@ class AvatarPlaceholder extends StatelessWidget {
               ],
             ),
           ),
-          child: Text(
-            _initials,
-            style: TextStyle(
-              color: AppColors.text,
-              fontWeight: FontWeight.w700,
-              fontSize: size * 0.32,
-            ),
-          ),
+          child: image != null
+              ? ClipOval(
+                  child: Image(
+                    image: image,
+                    width: size,
+                    height: size,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) => _initialsText(size),
+                  ),
+                )
+              : _initialsText(size),
         ),
-        if (online)
+        if (widget.online)
           Positioned(
             right: 0,
             bottom: 0,
@@ -85,6 +147,17 @@ class AvatarPlaceholder extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _initialsText(double size) {
+    return Text(
+      _initials,
+      style: TextStyle(
+        color: AppColors.text,
+        fontWeight: FontWeight.w700,
+        fontSize: size * 0.32,
+      ),
     );
   }
 }

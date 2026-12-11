@@ -1,19 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/core/theme/app_theme.dart';
+import 'package:voosu/data/local/avatar_cache.dart';
 import 'package:voosu/domain/usecases/profile/get_profile.dart';
 import 'package:voosu/presentation/screens/chats/chats_cubit.dart';
 import 'package:voosu/presentation/widgets/avatar_placeholder.dart';
 
 class ChatsHeaderMenu extends StatefulWidget {
-  const ChatsHeaderMenu({
-    super.key,
-    this.path = '',
-    this.pushRoutes = false,
-  });
+  const ChatsHeaderMenu({super.key, this.path = '', this.pushRoutes = false});
 
   final String path;
   final bool pushRoutes;
@@ -24,12 +23,25 @@ class ChatsHeaderMenu extends StatefulWidget {
 
 class _ChatsHeaderMenuState extends State<ChatsHeaderMenu> {
   String _avatarTitle = '';
+  String? _photoFileId;
   bool _loadingProfile = true;
+  StreamSubscription<String?>? _photoSub;
 
   @override
   void initState() {
     super.initState();
     _loadProfile();
+    _photoSub = getIt<AvatarCache>().ownPhotoChanges.listen((id) {
+      if (mounted) {
+        setState(() => _photoFileId = id);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _photoSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadProfile() async {
@@ -39,11 +51,12 @@ class _ChatsHeaderMenuState extends State<ChatsHeaderMenu> {
       final title = name.isNotEmpty
           ? name
           : (user.username?.trim().isNotEmpty == true
-              ? user.username!.trim()
-              : '');
+                ? user.username!.trim()
+                : '');
       if (!mounted) return;
       setState(() {
         _avatarTitle = title;
+        _photoFileId = user.photoFileId;
         _loadingProfile = false;
       });
     } catch (_) {
@@ -100,9 +113,7 @@ class _ChatsHeaderMenuState extends State<ChatsHeaderMenu> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final creating = context.select(
-      (ChatsCubit c) => c.state.creatingGroup,
-    );
+    final creating = context.select((ChatsCubit c) => c.state.creatingGroup);
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -158,6 +169,7 @@ class _ChatsHeaderMenuState extends State<ChatsHeaderMenu> {
             title: _avatarTitle.isEmpty ? l10n.appTitle : _avatarTitle,
             size: 32,
             loading: _loadingProfile,
+            photoFileId: _photoFileId,
           ),
         ),
       ),

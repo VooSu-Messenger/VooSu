@@ -65,7 +65,7 @@ class GroupInfoCubit extends Cubit<GroupInfoState> {
     if (id == null) {
       return null;
     }
-    
+
     for (final m in state.members) {
       if (m.userId == id) return m;
     }

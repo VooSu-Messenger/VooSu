@@ -31,34 +31,27 @@ class PeerProfileScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
               child: Column(
                 children: [
-                  AvatarPlaceholder(
-                    title: title,
-                    size: 88,
-                    online: online,
-                  ),
+                  AvatarPlaceholder(title: title, size: 88, online: online),
                   const SizedBox(height: 12),
                   Text(
                     title,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     online ? l10n.online : l10n.lastSeenPlaceholder,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: AppColors.textSecondary),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     topicId,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.hint,
-                        ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: AppColors.hint),
                   ),
                 ],
               ),
@@ -84,9 +77,6 @@ class PeerProfileScreen extends StatelessWidget {
       );
     }
 
-    return AppScaffold(
-      title: l10n.peerProfile,
-      body: body,
-    );
+    return AppScaffold(title: l10n.peerProfile, body: body);
   }
 }

@@ -20,11 +20,7 @@ import 'package:voosu/presentation/widgets/message_composer.dart';
 import 'package:voosu/presentation/widgets/skeleton.dart';
 
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({
-    super.key,
-    required this.topicId,
-    required this.title,
-  });
+  const ChatScreen({super.key, required this.topicId, required this.title});
 
   final String topicId;
   final String title;
@@ -172,10 +168,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 return AppScaffold(
                   title: widget.title,
                   subtitle: _subtitle(headerState, l10n),
-                  onTitleTap: () => _openPeerOrGroup(
-                    context,
-                    online: headerState.peerOnline,
-                  ),
+                  onTitleTap: () =>
+                      _openPeerOrGroup(context, online: headerState.peerOnline),
                   backgroundColor: AppColors.bgChat,
                   appBarColor: AppColors.bgChat,
                   automaticallyImplyLeading: !wide,
@@ -195,8 +189,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     children: [
                       ConnectionBanner(
                         status: headerState.connectionStatus,
-                        onRetry: () =>
-                            context.read<ChatCubit>().retryConnect(),
+                        onRetry: () => context.read<ChatCubit>().retryConnect(),
                       ),
                       Expanded(
                         child: BlocBuilder<ChatCubit, ChatState>(
@@ -204,8 +197,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             if (state.loading && state.messages.isEmpty) {
                               return const SkeletonList(count: 6);
                             }
-                            if (state.error != null &&
-                                state.messages.isEmpty) {
+                            if (state.error != null && state.messages.isEmpty) {
                               return Center(
                                 child: Padding(
                                   padding: const EdgeInsets.all(24),
@@ -218,9 +210,8 @@ class _ChatScreenState extends State<ChatScreen> {
                                       ),
                                       const SizedBox(height: 16),
                                       FilledButton(
-                                        onPressed: () => context
-                                            .read<ChatCubit>()
-                                            .start(),
+                                        onPressed: () =>
+                                            context.read<ChatCubit>().start(),
                                         child: Text(l10n.retry),
                                       ),
                                     ],
@@ -232,9 +223,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               return Center(
                                 child: Text(
                                   l10n.noMessages,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodyLarge
+                                  style: Theme.of(context).textTheme.bodyLarge
                                       ?.copyWith(
                                         color: AppColors.textSecondary,
                                       ),
@@ -243,10 +232,8 @@ class _ChatScreenState extends State<ChatScreen> {
                             }
                             return NotificationListener<ScrollNotification>(
                               onNotification: (notification) {
-                                if (notification
-                                        is! ScrollUpdateNotification &&
-                                    notification
-                                        is! OverscrollNotification) {
+                                if (notification is! ScrollUpdateNotification &&
+                                    notification is! OverscrollNotification) {
                                   return false;
                                 }
                                 final metrics = notification.metrics;
@@ -264,7 +251,8 @@ class _ChatScreenState extends State<ChatScreen> {
                                   12,
                                   12,
                                 ),
-                                itemCount: state.messages.length +
+                                itemCount:
+                                    state.messages.length +
                                     (state.loadingEarlier ? 1 : 0),
                                 itemBuilder: (context, index) {
                                   if (state.loadingEarlier && index == 0) {
@@ -311,25 +299,23 @@ class _ChatScreenState extends State<ChatScreen> {
                                         child: _HoverMessageBubble(
                                           onActions: () =>
                                               showMessageActionsSheet(
-                                            context: context,
-                                            message: msg,
-                                            onDelete: () => context
-                                                .read<ChatCubit>()
-                                                .deleteMessage(msg.seq),
-                                          ),
+                                                context: context,
+                                                message: msg,
+                                                onDelete: () => context
+                                                    .read<ChatCubit>()
+                                                    .deleteMessage(msg.seq),
+                                              ),
                                           child: Container(
                                             constraints: BoxConstraints(
-                                              maxWidth: MediaQuery.sizeOf(
-                                                    context,
-                                                  ).width *
+                                              maxWidth:
+                                                  MediaQuery.sizeOf(context)
+                                                      .width *
                                                   0.78,
                                             ),
-                                            margin:
-                                                const EdgeInsets.symmetric(
+                                            margin: const EdgeInsets.symmetric(
                                               vertical: 3,
                                             ),
-                                            padding:
-                                                const EdgeInsets.fromLTRB(
+                                            padding: const EdgeInsets.fromLTRB(
                                               12,
                                               8,
                                               10,
@@ -339,8 +325,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                               color: msg.isMine
                                                   ? AppColors.bubbleMine
                                                   : AppColors.bubblePeer,
-                                              borderRadius:
-                                                  BorderRadius.only(
+                                              borderRadius: BorderRadius.only(
                                                 topLeft: const Radius.circular(
                                                   SurfaceTokens.radiusBubble,
                                                 ),
@@ -350,14 +335,14 @@ class _ChatScreenState extends State<ChatScreen> {
                                                 bottomLeft: Radius.circular(
                                                   msg.isMine
                                                       ? SurfaceTokens
-                                                          .radiusBubble
+                                                            .radiusBubble
                                                       : 4,
                                                 ),
                                                 bottomRight: Radius.circular(
                                                   msg.isMine
                                                       ? 4
                                                       : SurfaceTokens
-                                                          .radiusBubble,
+                                                            .radiusBubble,
                                                 ),
                                               ),
                                             ),
@@ -382,11 +367,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                                         .textTheme
                                                         .labelSmall
                                                         ?.copyWith(
-                                                          color: AppColors
-                                                              .text
+                                                          color: AppColors.text
                                                               .withValues(
-                                                            alpha: 0.55,
-                                                          ),
+                                                                alpha: 0.55,
+                                                              ),
                                                         ),
                                                   ),
                                                 ],
@@ -400,8 +384,8 @@ class _ChatScreenState extends State<ChatScreen> {
                                                     height: 10,
                                                     borderRadius:
                                                         BorderRadius.all(
-                                                      Radius.circular(4),
-                                                    ),
+                                                          Radius.circular(4),
+                                                        ),
                                                   ),
                                                 ],
                                               ],
@@ -425,11 +409,10 @@ class _ChatScreenState extends State<ChatScreen> {
                             : l10n.messageHint,
                         enabled: !headerState.composerLocked,
                         sending: headerState.sending,
-                        onChanged: (value) => context
-                            .read<ChatCubit>()
-                            .onComposerChanged(value),
-                        onSend: headerState.sending ||
-                                headerState.composerLocked
+                        onChanged: (value) =>
+                            context.read<ChatCubit>().onComposerChanged(value),
+                        onSend:
+                            headerState.sending || headerState.composerLocked
                             ? null
                             : () => _send(context),
                       ),
@@ -446,10 +429,7 @@ class _ChatScreenState extends State<ChatScreen> {
 }
 
 class _HoverMessageBubble extends StatefulWidget {
-  const _HoverMessageBubble({
-    required this.child,
-    required this.onActions,
-  });
+  const _HoverMessageBubble({required this.child, required this.onActions});
 
   final Widget child;
   final VoidCallback onActions;

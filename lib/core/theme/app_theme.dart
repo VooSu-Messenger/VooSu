@@ -155,42 +155,46 @@ abstract final class AppTheme {
         mouseCursor: WidgetStateMouseCursor.clickable,
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.accent,
-          foregroundColor: AppColors.text,
-          disabledBackgroundColor: AppColors.bgElevated,
-          disabledForegroundColor: AppColors.hint,
-          minimumSize: const Size(64, 48),
-          shape: RoundedRectangleBorder(borderRadius: SurfaceTokens.mdRadius),
-          textStyle: const TextStyle(
-            fontFamily: AppFonts.family,
-            fontWeight: FontWeight.w600,
-            fontSize: 16,
-          ),
-        ).copyWith(
-          mouseCursor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.disabled)) {
-              return SystemMouseCursors.basic;
-            }
-            return SystemMouseCursors.click;
-          }),
-        ),
+        style:
+            FilledButton.styleFrom(
+              backgroundColor: AppColors.accent,
+              foregroundColor: AppColors.text,
+              disabledBackgroundColor: AppColors.bgElevated,
+              disabledForegroundColor: AppColors.hint,
+              minimumSize: const Size(64, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: SurfaceTokens.mdRadius,
+              ),
+              textStyle: const TextStyle(
+                fontFamily: AppFonts.family,
+                fontWeight: FontWeight.w600,
+                fontSize: 16,
+              ),
+            ).copyWith(
+              mouseCursor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.disabled)) {
+                  return SystemMouseCursors.basic;
+                }
+                return SystemMouseCursors.click;
+              }),
+            ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: AppColors.accent,
-          textStyle: const TextStyle(
-            fontFamily: AppFonts.family,
-            fontWeight: FontWeight.w600,
-          ),
-        ).copyWith(
-          mouseCursor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.disabled)) {
-              return SystemMouseCursors.basic;
-            }
-            return SystemMouseCursors.click;
-          }),
-        ),
+        style:
+            TextButton.styleFrom(
+              foregroundColor: AppColors.accent,
+              textStyle: const TextStyle(
+                fontFamily: AppFonts.family,
+                fontWeight: FontWeight.w600,
+              ),
+            ).copyWith(
+              mouseCursor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.disabled)) {
+                  return SystemMouseCursors.basic;
+                }
+                return SystemMouseCursors.click;
+              }),
+            ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: AppColors.accent,

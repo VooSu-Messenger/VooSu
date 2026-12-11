@@ -40,9 +40,8 @@ class _SettingsEditNameScreenState extends State<SettingsEditNameScreen> {
           prev.savedKind != next.savedKind &&
           next.savedKind == SettingsSaveKind.name,
       listener: (context, state) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.nameSaved)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.nameSaved)));
         Navigator.of(context).pop();
       },
       builder: (context, state) {

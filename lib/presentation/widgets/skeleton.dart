@@ -56,7 +56,11 @@ class _SkeletonChatRow extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          SkeletonBox(width: 48, height: 48, borderRadius: BorderRadius.all(Radius.circular(24))),
+          SkeletonBox(
+            width: 48,
+            height: 48,
+            borderRadius: BorderRadius.all(Radius.circular(24)),
+          ),
           SizedBox(width: 12),
           Expanded(
             child: Column(

@@ -10,6 +10,7 @@ import 'package:voosu/presentation/screens/settings/settings_account_screen.dart
 import 'package:voosu/presentation/screens/settings/settings_cubit.dart';
 import 'package:voosu/presentation/screens/settings/settings_folders_screen.dart';
 import 'package:voosu/presentation/screens/settings/settings_menu_tile.dart';
+import 'package:voosu/presentation/screens/settings/settings_photo_sheet.dart';
 import 'package:voosu/presentation/widgets/app_scaffold.dart';
 import 'package:voosu/presentation/widgets/avatar_placeholder.dart';
 import 'package:voosu/presentation/widgets/skeleton.dart';
@@ -69,8 +70,28 @@ class SettingsScreen extends StatelessWidget {
     return BlocProvider(
       create: (_) => getIt<SettingsCubit>()..load(),
       child: BlocConsumer<SettingsCubit, SettingsState>(
-        listenWhen: (prev, next) => !prev.loggedOut && next.loggedOut,
-        listener: (context, state) => context.go('/login'),
+        listenWhen: (prev, next) =>
+            (!prev.loggedOut && next.loggedOut) ||
+            (prev.photoError != next.photoError && next.photoError != null) ||
+            (prev.savedKind != next.savedKind &&
+                (next.savedKind == SettingsSaveKind.photo ||
+                    next.savedKind == SettingsSaveKind.photoRemoved)),
+        listener: (context, state) {
+          if (state.loggedOut) {
+            context.go('/login');
+            return;
+          }
+          final text = state.photoError != null
+              ? (state.photoError!.isEmpty
+                    ? l10n.photoUploadFailed
+                    : state.photoError!)
+              : (state.savedKind == SettingsSaveKind.photo
+                    ? l10n.photoUpdated
+                    : l10n.photoRemoved);
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(text)));
+        },
         builder: (context, state) {
           final displayName = '${state.name} ${state.surname}'.trim();
           final username = state.username.trim();
@@ -110,11 +131,12 @@ class SettingsScreen extends StatelessWidget {
                             padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
                             child: Column(
                               children: [
-                                AvatarPlaceholder(
+                                _PhotoAvatar(
                                   title: displayName.isEmpty
                                       ? l10n.settings
                                       : displayName,
-                                  size: 88,
+                                  state: state,
+                                  onTap: () => showChangePhotoSheet(context),
                                 ),
                                 const SizedBox(height: 12),
                                 Text(
@@ -122,9 +144,7 @@ class SettingsScreen extends StatelessWidget {
                                       ? l10n.nameAndSurname
                                       : displayName,
                                   textAlign: TextAlign.center,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
+                                  style: Theme.of(context).textTheme.titleLarge
                                       ?.copyWith(fontWeight: FontWeight.w700),
                                 ),
                                 if (username.isNotEmpty) ...[
@@ -145,9 +165,7 @@ class SettingsScreen extends StatelessWidget {
                                   Text(
                                     state.email,
                                     textAlign: TextAlign.center,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
+                                    style: Theme.of(context).textTheme.bodySmall
                                         ?.copyWith(color: AppColors.hint),
                                   ),
                                 ],
@@ -158,20 +176,16 @@ class SettingsScreen extends StatelessWidget {
                             icon: Icons.person_outline_rounded,
                             title: l10n.accountSection,
                             showDivider: FeatureFlags.foldersEnabled,
-                            onTap: () => _open(
-                              context,
-                              const SettingsAccountScreen(),
-                            ),
+                            onTap: () =>
+                                _open(context, const SettingsAccountScreen()),
                           ),
                           if (FeatureFlags.foldersEnabled)
                             SettingsMenuTile(
                               icon: Icons.folder_outlined,
                               title: l10n.editFolders,
                               showDivider: false,
-                              onTap: () => _open(
-                                context,
-                                const SettingsFoldersScreen(),
-                              ),
+                              onTap: () =>
+                                  _open(context, const SettingsFoldersScreen()),
                             ),
                         ],
                       ),
@@ -203,6 +217,58 @@ class SettingsScreen extends StatelessWidget {
                   ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _PhotoAvatar extends StatelessWidget {
+  const _PhotoAvatar({
+    required this.title,
+    required this.state,
+    required this.onTap,
+  });
+
+  static const double _size = 88;
+
+  final String title;
+  final SettingsState state;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = state.photoPreview;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: state.uploadingPhoto ? null : onTap,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            AvatarPlaceholder(
+              title: title,
+              size: _size,
+              photoFileId: state.photoFileId,
+              image: preview == null ? null : MemoryImage(preview),
+            ),
+            if (state.uploadingPhoto)
+              Container(
+                width: _size,
+                height: _size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.black.withValues(alpha: 0.45),
+                ),
+                alignment: Alignment.center,
+                child: const SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(strokeWidth: 3),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

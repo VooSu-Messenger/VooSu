@@ -3,6 +3,7 @@ import 'package:get_it/get_it.dart';
 import 'package:voosu/core/config/app_config.dart';
 import 'package:voosu/data/data_sources/local/secure_token_storage.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
+import 'package:voosu/data/local/avatar_cache.dart';
 import 'package:voosu/data/local/chat_folders_store.dart';
 import 'package:voosu/data/local/draft_store.dart';
 import 'package:voosu/data/local/local_message_database.dart';
@@ -38,8 +39,10 @@ import 'package:voosu/domain/usecases/chats/create_group_chat.dart';
 import 'package:voosu/domain/usecases/chats/observe_chat_list.dart';
 import 'package:voosu/domain/usecases/connection/connect.dart';
 import 'package:voosu/domain/usecases/connection/watch_connection.dart';
+import 'package:voosu/domain/usecases/profile/clear_profile_photo.dart';
 import 'package:voosu/domain/usecases/profile/get_profile.dart';
 import 'package:voosu/domain/usecases/profile/update_profile_name.dart';
+import 'package:voosu/domain/usecases/profile/update_profile_photo.dart';
 import 'package:voosu/domain/usecases/profile/update_username.dart';
 import 'package:voosu/domain/usecases/search/search_contacts.dart';
 import 'package:voosu/domain/usecases/search/search_messages.dart';
@@ -72,6 +75,9 @@ Future<void> setupServiceLocator(AppConfig config) async {
     ..registerSingleton<PeopleSearchCache>(PeopleSearchCache(prefs))
     ..registerLazySingleton<VooSuSdkGateway>(
       () => VooSuSdkGateway(getIt<AppConfig>(), getIt<SecureTokenStorage>()),
+    )
+    ..registerLazySingleton<AvatarCache>(
+      () => AvatarCache(getIt<VooSuSdkGateway>()),
     )
     ..registerLazySingleton<OutboxWorker>(
       () =>
@@ -129,12 +135,21 @@ Future<void> setupServiceLocator(AppConfig config) async {
     ..registerFactory(() => GetProfile(getIt()))
     ..registerFactory(() => UpdateProfileName(getIt()))
     ..registerFactory(() => UpdateUsername(getIt()))
+    ..registerFactory(() => UpdateProfilePhoto(getIt()))
+    ..registerFactory(() => ClearProfilePhoto(getIt()))
     ..registerFactory(() => ChatsCubit(getIt(), getIt()))
+    ..registerFactory(() => SearchCubit(getIt(), getIt(), getIt()))
     ..registerFactory(
-      () => SearchCubit(getIt(), getIt(), getIt()),
-    )
-    ..registerFactory(
-      () => SettingsCubit(getIt(), getIt(), getIt(), getIt(), getIt()),
+      () => SettingsCubit(
+        getIt(),
+        getIt(),
+        getIt(),
+        getIt(),
+        getIt(),
+        getIt(),
+        getIt(),
+        getIt(),
+      ),
     )
     ..registerFactoryParam<ChatCubit, String, void>(
       (topicId, _) => ChatCubit(

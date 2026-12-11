@@ -15,10 +15,7 @@ class ChatFolder {
   final String name;
   final Set<String> topicIds;
 
-  ChatFolder copyWith({
-    String? name,
-    Set<String>? topicIds,
-  }) {
+  ChatFolder copyWith({String? name, Set<String>? topicIds}) {
     return ChatFolder(
       id: id,
       name: name ?? this.name,
@@ -27,10 +24,10 @@ class ChatFolder {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'topicIds': topicIds.toList(growable: false),
-      };
+    'id': id,
+    'name': name,
+    'topicIds': topicIds.toList(growable: false),
+  };
 
   factory ChatFolder.fromJson(Map<String, dynamic> json) {
     final rawIds = json['topicIds'];

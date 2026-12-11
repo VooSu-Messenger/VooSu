@@ -41,7 +41,8 @@ class MessengerShell extends StatelessWidget {
             ? Uri.decodeComponent(state.pathParameters['id'] ?? '')
             : null;
 
-        final showListColumn = path == '/home' ||
+        final showListColumn =
+            path == '/home' ||
             path.startsWith('/chat/') ||
             path.startsWith('/settings');
 
@@ -56,7 +57,8 @@ class MessengerShell extends StatelessWidget {
                   StreamBuilder<void>(
                     stream: getIt<ChatFoldersStore>().changes,
                     builder: (context, _) {
-                      final hasFolders = FeatureFlags.foldersEnabled &&
+                      final hasFolders =
+                          FeatureFlags.foldersEnabled &&
                           getIt<ChatFoldersStore>().folders.isNotEmpty;
                       return SizedBox(
                         width: hasFolders
@@ -79,9 +81,7 @@ class MessengerShell extends StatelessWidget {
                 Expanded(
                   child: ColoredBox(
                     color: AppColors.bgChat,
-                    child: path == '/home'
-                        ? const _EmptyChatPane()
-                        : child,
+                    child: path == '/home' ? const _EmptyChatPane() : child,
                   ),
                 ),
               ],
@@ -111,10 +111,7 @@ class MessengerShell extends StatelessWidget {
 }
 
 class _WideChatsColumn extends StatelessWidget {
-  const _WideChatsColumn({
-    this.selectedTopicId,
-    required this.path,
-  });
+  const _WideChatsColumn({this.selectedTopicId, required this.path});
 
   final String? selectedTopicId;
   final String path;
@@ -169,16 +166,12 @@ class _EmptyChatPane extends StatelessWidget {
             color: AppColors.textSecondary.withValues(alpha: 0.7),
           ),
           const SizedBox(height: 14),
-          Text(
-            l10n.selectChat,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          Text(l10n.selectChat, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 6),
           Text(
             'Выберите чат слева',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: AppColors.textSecondary,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: AppColors.textSecondary),
           ),
         ],
       ),

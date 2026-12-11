@@ -39,9 +39,8 @@ class _SettingsEditUsernameScreenState
           prev.savedKind != next.savedKind &&
           next.savedKind == SettingsSaveKind.username,
       listener: (context, state) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.usernameSaved)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.usernameSaved)));
         Navigator.of(context).pop();
       },
       builder: (context, state) {
