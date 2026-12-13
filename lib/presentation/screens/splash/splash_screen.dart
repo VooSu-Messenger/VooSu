@@ -18,10 +18,7 @@ class SplashScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) {
-        final cubit = SplashCubit(
-          getIt<HasSession>(),
-          getIt<LoginToken>(),
-        );
+        final cubit = SplashCubit(getIt<HasSession>(), getIt<LoginToken>());
         WidgetsBinding.instance.addPostFrameCallback((_) {
           cubit.bootstrap();
         });

@@ -137,7 +137,7 @@ class SearchRepositoryImpl implements SearchRepository {
       if (params is! Map) {
         return localHits;
       }
-      
+
       final rawHits = params['hits'];
       if (rawHits is! List) {
         return localHits;

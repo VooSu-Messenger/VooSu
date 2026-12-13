@@ -34,7 +34,7 @@ GoRouter _createAppRouter() {
       if (!hasToken && !isAuthFlow) {
         return '/login';
       }
-      
+
       return null;
     },
     routes: [

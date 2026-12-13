@@ -61,9 +61,7 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
   static QueryExecutor _openConnection() {
     return driftDatabase(
       name: 'voosu_messages',
-      native: DriftNativeOptions(
-        databaseDirectory: localDatabaseDirectory,
-      ),
+      native: DriftNativeOptions(databaseDirectory: localDatabaseDirectory),
       web: DriftWebOptions(
         sqlite3Wasm: Uri.parse('sqlite3.wasm'),
         driftWorker: Uri.parse('drift_worker.js'),

@@ -12,6 +12,8 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   } catch (_) {
     //
   }
-  
-  debugPrint('FCM background: messageId=${message.messageId} topic=${message.data['topic']}');
+
+  debugPrint(
+    'FCM background: messageId=${message.messageId} topic=${message.data['topic']}',
+  );
 }

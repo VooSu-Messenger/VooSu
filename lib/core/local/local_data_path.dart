@@ -34,6 +34,6 @@ Future<Directory> localAvatarDirectory() async {
   if (!await dir.exists()) {
     await dir.create(recursive: true);
   }
-  
+
   return dir;
 }

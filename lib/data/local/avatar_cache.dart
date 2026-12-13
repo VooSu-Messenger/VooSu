@@ -111,7 +111,7 @@ class AvatarCache {
     if (kIsWeb) {
       return;
     }
-    
+
     try {
       final dir = _dir ?? await localAvatarDirectory();
       if (await dir.exists()) {

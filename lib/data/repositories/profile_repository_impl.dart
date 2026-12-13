@@ -79,7 +79,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
             : CtrlMessages.messageFor(ctrl.code),
       );
     }
-    
+
     return _userFromMe(me);
   }
 

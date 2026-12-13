@@ -162,7 +162,7 @@ class VooSuSdkGateway {
     if (code >= 200 && code < 300) {
       return;
     }
-    
+
     await _rejectStoredSession();
     throw StateError('session rejected: $code');
   }

@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/theme/app_theme.dart';
 import 'package:voosu/data/local/avatar_cache.dart';
+import 'package:voosu/domain/entities/connection_status.dart';
+import 'package:voosu/domain/repositories/auth_repository.dart';
 import 'package:voosu/presentation/widgets/skeleton.dart';
 
 class AvatarPlaceholder extends StatefulWidget {
@@ -33,11 +36,25 @@ class AvatarPlaceholder extends StatefulWidget {
 class _AvatarPlaceholderState extends State<AvatarPlaceholder> {
   Uint8List? _bytes;
   int _requestId = 0;
+  StreamSubscription<ConnectionStatus>? _connSub;
 
   @override
   void initState() {
     super.initState();
     _loadPhoto();
+    _connSub = getIt<AuthRepository>().connectionStatus.listen((status) {
+      if (status == ConnectionStatus.connected &&
+          _bytes == null &&
+          (widget.photoFileId?.trim().isNotEmpty ?? false)) {
+        _loadPhoto();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _connSub?.cancel();
+    super.dispose();
   }
 
   @override

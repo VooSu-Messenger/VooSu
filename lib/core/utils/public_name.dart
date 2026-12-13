@@ -13,6 +13,8 @@ String titleFromPublic(dynamic public, {String fallback = ''}) {
   return parts.join(' ');
 }
 
+const _delChar = '\u2421';
+
 String? photoFromPublic(dynamic public) {
   if (public is! Map) {
     return null;
@@ -24,5 +26,12 @@ String? photoFromPublic(dynamic public) {
   }
 
   final text = value.toString().trim();
-  return text.isEmpty ? null : text;
+  if (text.isEmpty || text == _delChar) {
+    return null;
+  }
+  return text;
+}
+
+bool hasExplicitPhoto(dynamic public) {
+  return public is Map && public.containsKey('photo');
 }

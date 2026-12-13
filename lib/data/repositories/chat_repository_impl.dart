@@ -770,6 +770,7 @@ class ChatRepositoryImpl implements ChatRepository {
         if (un != null && un.isNotEmpty) username = un;
       }
       final photoFileId = photoFromPublic(public);
+      final clearPhoto = hasExplicitPhoto(public) && photoFileId == null;
       final existing = await _db.dialogById(topicId);
       final serverSeq = _serverSeqOf(c.seq);
       final priorServerSeq = _serverSeqOf(existing?.lastSeq);
@@ -814,7 +815,7 @@ class ChatRepositoryImpl implements ChatRepository {
         title: title,
         username: username ?? existing?.username,
         photoFileId: photoFileId,
-        clearPhotoFileId: photoFileId == null,
+        clearPhotoFileId: clearPhoto,
         touched: c.touched ?? c.updated ?? existing?.touched,
         lastSeq: mergedSeq == 0 ? existing?.lastSeq : mergedSeq,
         lastPreview: useServerPreview ? serverPreview : existing?.lastPreview,
