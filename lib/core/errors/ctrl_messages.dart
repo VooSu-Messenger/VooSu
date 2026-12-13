@@ -14,6 +14,8 @@ abstract final class CtrlMessages {
         return 'Нет доступа';
       case 404:
         return 'Не найдено';
+      case 426:
+        return 'Нужно обновить приложение';
       case 429:
         final wait = params?['wait'];
         if (wait is num && wait > 0) {

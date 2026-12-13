@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:voosu/core/config/feature_flags.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/core/theme/app_theme.dart';
@@ -58,7 +57,6 @@ class MessengerShell extends StatelessWidget {
                     stream: getIt<ChatFoldersStore>().changes,
                     builder: (context, _) {
                       final hasFolders =
-                          FeatureFlags.foldersEnabled &&
                           getIt<ChatFoldersStore>().folders.isNotEmpty;
                       return SizedBox(
                         width: hasFolders

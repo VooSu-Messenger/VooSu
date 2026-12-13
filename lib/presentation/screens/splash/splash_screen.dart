@@ -10,6 +10,7 @@ import 'package:voosu/data/local/own_profile_store.dart';
 import 'package:voosu/data/push/push_notification_service.dart';
 import 'package:voosu/domain/usecases/auth/has_session.dart';
 import 'package:voosu/domain/usecases/auth/login_token.dart';
+import 'package:voosu/domain/usecases/connection/connect.dart';
 import 'package:voosu/presentation/screens/splash/splash_cubit.dart';
 
 class SplashScreen extends StatelessWidget {
@@ -19,7 +20,11 @@ class SplashScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) {
-        final cubit = SplashCubit(getIt<HasSession>(), getIt<LoginToken>());
+        final cubit = SplashCubit(
+          getIt<HasSession>(),
+          getIt<LoginToken>(),
+          getIt<Connect>(),
+        );
         WidgetsBinding.instance.addPostFrameCallback((_) {
           cubit.bootstrap();
         });
@@ -32,6 +37,11 @@ class SplashScreen extends StatelessWidget {
             return;
           }
 
+          if (state.status == SplashStatus.updateRequired) {
+            context.go('/update');
+            return;
+          }
+          
           if (state.status == SplashStatus.authenticated) {
             unawaited(getIt<PushNotificationService>().start());
             unawaited(getIt<OwnProfileStore>().refresh());

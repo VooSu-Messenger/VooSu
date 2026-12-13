@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:voosu/core/auth/session_expired_guard.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/theme/breakpoints.dart';
+import 'package:voosu/core/update/client_update_gate.dart';
 import 'package:voosu/data/data_sources/local/secure_token_storage.dart';
 import 'package:voosu/presentation/screens/chats/chats_screen.dart';
 import 'package:voosu/presentation/screens/chat/chat_screen.dart';
@@ -13,6 +14,7 @@ import 'package:voosu/presentation/screens/login/login_code_screen.dart';
 import 'package:voosu/presentation/screens/login/login_email_screen.dart';
 import 'package:voosu/presentation/screens/login/login_shell.dart';
 import 'package:voosu/presentation/screens/splash/splash_screen.dart';
+import 'package:voosu/presentation/screens/update/update_required_screen.dart';
 import 'package:voosu/presentation/shell/messenger_shell.dart';
 
 GoRouter? _appRouter;
@@ -22,13 +24,25 @@ GoRouter get appRouter => _appRouter ??= _createAppRouter();
 GoRouter _createAppRouter() {
   return GoRouter(
     initialLocation: '/',
-    refreshListenable: getIt<SessionExpiredGuard>(),
+    refreshListenable: Listenable.merge([
+      getIt<SessionExpiredGuard>(),
+      getIt<ClientUpdateGate>(),
+    ]),
     redirect: (context, state) {
       final loc = state.matchedLocation;
       final isAuthFlow = loc == '/login' || loc.startsWith('/login/');
       final hasToken = getIt<SecureTokenStorage>().hasTokenSync;
+      final updateRequired = getIt<ClientUpdateGate>().isRequired;
 
-      if (loc == '/') {
+      if (updateRequired && loc != '/update') {
+        return '/update';
+      }
+      
+      if (!updateRequired && loc == '/update') {
+        return '/';
+      }
+
+      if (loc == '/' || loc == '/update') {
         return null;
       }
 
@@ -40,6 +54,10 @@ GoRouter _createAppRouter() {
     },
     routes: [
       GoRoute(path: '/', builder: (context, state) => const SplashScreen()),
+      GoRoute(
+        path: '/update',
+        builder: (context, state) => const UpdateRequiredScreen(),
+      ),
       ShellRoute(
         builder: (context, state, child) => LoginShell(child: child),
         routes: [

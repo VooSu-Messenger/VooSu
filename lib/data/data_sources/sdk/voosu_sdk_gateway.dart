@@ -7,8 +7,12 @@ import 'package:voosu/domain/entities/connection_status.dart';
 import 'package:voosu_sdk/voosu_sdk.dart' as sdk;
 
 class VooSuSdkGateway {
-  VooSuSdkGateway(AppConfig config, this._tokens)
-    : _client = sdk.VooSuSdk(
+  VooSuSdkGateway(
+    AppConfig config,
+    this._tokens, {
+    required String appVersion,
+    required int appBuild,
+  }) : _client = sdk.VooSuSdk(
         'VooSU',
         sdk.ConnectionOptions(
           config.host,
@@ -16,6 +20,8 @@ class VooSuSdkGateway {
           secure: config.secure,
         ),
         false,
+        appVersion: appVersion,
+        appBuild: appBuild,
       ) {
     _client.onConnected.listen((_) {
       _status.add(ConnectionStatus.connected);
@@ -46,6 +52,8 @@ class VooSuSdkGateway {
 
   void Function()? onUnauthorized;
 
+  void Function(sdk.ClientUpdatePolicy policy)? onUpdatePolicy;
+
   sdk.VooSuSdk get client => _client;
 
   Stream<ConnectionStatus> get status => _status.stream;
@@ -70,6 +78,13 @@ class VooSuSdkGateway {
 
       _status.add(ConnectionStatus.connected);
       _reconnectAttempt = 0;
+      onUpdatePolicy?.call(_client.updatePolicy());
+    } on sdk.ClientUpdateRequired catch (e) {
+      _autoReconnect = false;
+      _reconnectTimer?.cancel();
+      _status.add(ConnectionStatus.disconnected);
+      onUpdatePolicy?.call(e.policy);
+      rethrow;
     } catch (e) {
       _status.add(ConnectionStatus.disconnected);
       if (!_autoReconnect) {
@@ -142,9 +157,13 @@ class VooSuSdkGateway {
       }
       _status.add(ConnectionStatus.connecting);
       await _client.connect();
+      onUpdatePolicy?.call(_client.updatePolicy());
       await _loginOrReject(token);
       _status.add(ConnectionStatus.connected);
       _reconnectAttempt = 0;
+    } on sdk.ClientUpdateRequired catch (e) {
+      _autoReconnect = false;
+      onUpdatePolicy?.call(e.policy);
     } catch (_) {
       if (!_autoReconnect) {
         return;
@@ -177,23 +196,32 @@ class VooSuSdkGateway {
   }
 
   Future<sdk.CtrlMessage> setAuthenticationEmailAddress(String email) {
-    return _client.setAuthenticationEmailAddress(email);
+    return _guardUpdate(() => _client.setAuthenticationEmailAddress(email));
   }
 
   Future<sdk.CtrlMessage> checkAuthenticationCode(String email, String code) {
-    return _client.checkAuthenticationCode(email, code);
+    return _guardUpdate(() => _client.checkAuthenticationCode(email, code));
   }
 
   Future<sdk.CtrlMessage> changeEmailRequest(String newEmail) {
-    return _client.changeEmailRequest(newEmail);
+    return _guardUpdate(() => _client.changeEmailRequest(newEmail));
   }
 
   Future<sdk.CtrlMessage> changeEmailConfirm(String newEmail, String code) {
-    return _client.changeEmailConfirm(newEmail, code);
+    return _guardUpdate(() => _client.changeEmailConfirm(newEmail, code));
   }
 
   Future<sdk.CtrlMessage> checkAuthenticationToken(String token) {
-    return _client.checkAuthenticationToken(token);
+    return _guardUpdate(() => _client.checkAuthenticationToken(token));
+  }
+
+  Future<T> _guardUpdate<T>(Future<T> Function() run) async {
+    try {
+      return await run();
+    } on sdk.ClientUpdateRequired catch (e) {
+      onUpdatePolicy?.call(e.policy);
+      rethrow;
+    }
   }
 
   void dispose() {

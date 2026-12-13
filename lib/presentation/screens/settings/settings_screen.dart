@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:voosu/core/config/feature_flags.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/core/theme/app_theme.dart';
@@ -176,18 +175,17 @@ class SettingsScreen extends StatelessWidget {
                           SettingsMenuTile(
                             icon: Icons.person_outline_rounded,
                             title: l10n.accountSection,
-                            showDivider: FeatureFlags.foldersEnabled,
+                            showDivider: true,
                             onTap: () =>
                                 _open(context, const SettingsAccountScreen()),
                           ),
-                          if (FeatureFlags.foldersEnabled)
-                            SettingsMenuTile(
-                              icon: Icons.folder_outlined,
-                              title: l10n.editFolders,
-                              showDivider: false,
-                              onTap: () =>
-                                  _open(context, const SettingsFoldersScreen()),
-                            ),
+                          SettingsMenuTile(
+                            icon: Icons.folder_outlined,
+                            title: l10n.editFolders,
+                            showDivider: false,
+                            onTap: () =>
+                                _open(context, const SettingsFoldersScreen()),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 12),

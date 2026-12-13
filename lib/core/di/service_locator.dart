@@ -3,8 +3,10 @@ import 'package:get_it/get_it.dart';
 
 import 'dart:async';
 
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:voosu/core/auth/session_expired_guard.dart';
 import 'package:voosu/core/config/app_config.dart';
+import 'package:voosu/core/update/client_update_gate.dart';
 import 'package:voosu/data/data_sources/local/secure_token_storage.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
 import 'package:voosu/data/local/avatar_cache.dart';
@@ -72,6 +74,9 @@ final GetIt getIt = GetIt.instance;
 
 Future<void> setupServiceLocator(AppConfig config) async {
   final prefs = await SharedPreferences.getInstance();
+  final packageInfo = await PackageInfo.fromPlatform();
+  final appVersion = packageInfo.version;
+  final appBuild = int.parse(packageInfo.buildNumber);
   final db = LocalMessageDatabase();
 
   getIt
@@ -85,12 +90,18 @@ Future<void> setupServiceLocator(AppConfig config) async {
       ),
     )
     ..registerSingleton<LocalMessageDatabase>(db)
+    ..registerSingleton<ClientUpdateGate>(ClientUpdateGate(prefs))
     ..registerSingleton<DraftStore>(DraftStore(prefs))
     ..registerSingleton<PendingUploadStore>(PendingUploadStore(prefs))
     ..registerSingleton<ChatFoldersStore>(ChatFoldersStore(prefs))
     ..registerSingleton<PeopleSearchCache>(PeopleSearchCache(prefs))
     ..registerLazySingleton<VooSuSdkGateway>(
-      () => VooSuSdkGateway(getIt<AppConfig>(), getIt<SecureTokenStorage>()),
+      () => VooSuSdkGateway(
+        getIt<AppConfig>(),
+        getIt<SecureTokenStorage>(),
+        appVersion: appVersion,
+        appBuild: appBuild,
+      ),
     )
     ..registerLazySingleton<AvatarCache>(
       () => AvatarCache(getIt<VooSuSdkGateway>()),
@@ -246,6 +257,9 @@ Future<void> setupServiceLocator(AppConfig config) async {
 
   getIt<VooSuSdkGateway>().onUnauthorized = () {
     unawaited(getIt<SessionExpiredGuard>().handle());
+  };
+  getIt<VooSuSdkGateway>().onUpdatePolicy = (policy) {
+    getIt<ClientUpdateGate>().apply(policy);
   };
   getIt<OwnProfileStore>().start();
 }

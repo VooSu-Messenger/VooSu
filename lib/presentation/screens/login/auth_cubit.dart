@@ -7,6 +7,7 @@ import 'package:voosu/domain/usecases/auth/request_email_code.dart';
 import 'package:voosu/domain/usecases/auth/verify_email_code.dart';
 import 'package:voosu/domain/usecases/connection/connect.dart';
 import 'package:voosu/domain/usecases/connection/watch_connection.dart';
+import 'package:voosu_sdk/voosu_sdk.dart' as sdk;
 
 class AuthState {
   const AuthState({
@@ -121,6 +122,9 @@ class AuthCubit extends Cubit<AuthState> {
         ),
       );
       return true;
+    } on sdk.ClientUpdateRequired {
+      emit(state.copyWith(busy: false));
+      return false;
     } on AuthException catch (e) {
       emit(state.copyWith(busy: false, error: e.message, clearCodeSent: true));
       return false;
@@ -154,6 +158,9 @@ class AuthCubit extends Cubit<AuthState> {
       _stopCooldown();
       emit(state.copyWith(busy: false, userId: result.user.id));
       return true;
+    } on sdk.ClientUpdateRequired {
+      emit(state.copyWith(busy: false));
+      return false;
     } on AuthException catch (e) {
       emit(state.copyWith(busy: false, error: e.message));
       return false;

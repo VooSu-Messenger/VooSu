@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:voosu/core/config/feature_flags.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/core/theme/app_theme.dart';
@@ -18,6 +17,7 @@ import 'package:voosu/presentation/screens/chats/chats_cubit.dart';
 import 'package:voosu/presentation/screens/search/search_cubit.dart';
 import 'package:voosu/presentation/screens/search/search_results_panel.dart';
 import 'package:voosu/presentation/widgets/avatar_placeholder.dart';
+import 'package:voosu/presentation/widgets/update_banner.dart';
 import 'package:voosu/presentation/widgets/pressable_scale.dart';
 import 'package:voosu/presentation/widgets/skeleton.dart';
 
@@ -89,7 +89,6 @@ class _ChatsListViewState extends State<ChatsListView> {
     final byArchive = chats
         .where((c) => c.archived == _showArchived)
         .toList(growable: false);
-    if (!FeatureFlags.foldersEnabled) return byArchive;
     final folderId = _folders.selectedId;
     if (folderId == ChatFoldersStore.allId) return byArchive;
     ChatFolder? folder;
@@ -167,13 +166,12 @@ class _ChatsListViewState extends State<ChatsListView> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (FeatureFlags.foldersEnabled)
-                ListTile(
-                  leading: const Icon(Icons.folder_outlined),
-                  title: const Text('Папки'),
-                  onTap: () =>
-                      Navigator.of(sheetContext).pop(_ChatMenuAction.folders),
-                ),
+              ListTile(
+                leading: const Icon(Icons.folder_outlined),
+                title: const Text('Папки'),
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(_ChatMenuAction.folders),
+              ),
               ListTile(
                 leading: Icon(
                   chat.muted
@@ -441,8 +439,7 @@ class _ChatsListViewState extends State<ChatsListView> {
               );
             }
 
-            final hasFolders =
-                FeatureFlags.foldersEnabled && _folders.folders.isNotEmpty;
+            final hasFolders = _folders.folders.isNotEmpty;
 
             return Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -457,6 +454,7 @@ class _ChatsListViewState extends State<ChatsListView> {
                 Expanded(
                   child: Column(
                     children: [
+                      const UpdateBanner(),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
                         child: Row(
