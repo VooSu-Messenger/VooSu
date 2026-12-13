@@ -23,6 +23,7 @@ class PeopleSearchCache {
               topicId: m['topicId']?.toString() ?? '',
               title: m['title']?.toString() ?? '',
               username: m['username']?.toString(),
+              photoFileId: m['photoFileId']?.toString(),
               kind: m['kind'] == 'group'
                   ? SearchHitKind.group
                   : SearchHitKind.person,
@@ -41,6 +42,7 @@ class PeopleSearchCache {
         'topicId': h.topicId,
         'title': h.title,
         if (h.username != null) 'username': h.username,
+        if (h.photoFileId != null) 'photoFileId': h.photoFileId,
         'kind': h.kind == SearchHitKind.group ? 'group' : 'person',
       };
     }).toList();

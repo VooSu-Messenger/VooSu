@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:uuid/uuid.dart';
 import 'package:voosu/core/errors/ctrl_messages.dart';
@@ -438,6 +439,7 @@ class ChatRepositoryImpl implements ChatRepository {
           title: titleFromPublic(public, fallback: userId),
           acsMode: mode,
           username: username,
+          photoFileId: photoFromPublic(public),
         ),
       );
     }
@@ -447,6 +449,59 @@ class ChatRepositoryImpl implements ChatRepository {
       return a.title.toLowerCase().compareTo(b.title.toLowerCase());
     });
     return members;
+  }
+
+  @override
+  Future<String?> groupPhotoFileId(String topicId) async {
+    final row = await _db.dialogById(topicId);
+    final fromDb = row?.photoFileId.trim();
+    if (fromDb != null && fromDb.isNotEmpty) {
+      return fromDb;
+    }
+    final topic = _client.getChat(topicId);
+    return photoFromPublic(topic.public);
+  }
+
+  @override
+  Future<String?> setGroupPhoto(
+    String topicId, {
+    required Uint8List bytes,
+    required String mime,
+    String name = '',
+  }) async {
+    final m = mime.trim().toLowerCase();
+    if (!m.startsWith('image/')) {
+      throw StateError('Выберите изображение (JPEG, PNG или WebP)');
+    }
+    final topic = await _ensureGroupOpen(topicId);
+    final uploaded = await _client.uploadFile(bytes, mime: m, name: name);
+    final ctrl = await topic.setPhoto(uploaded.fileId);
+    if (!CtrlMessages.isSuccess(ctrl.code)) {
+      throw StateError(CtrlMessages.messageFor(ctrl.code));
+    }
+    final photoId = photoFromPublic(topic.public) ?? uploaded.fileId;
+    final existing = await _db.dialogById(topic.name ?? topicId);
+    await _db.upsertDialog(
+      topicId: topic.name ?? topicId,
+      title: existing?.title ?? '',
+      photoFileId: photoId,
+    );
+    return photoId;
+  }
+
+  @override
+  Future<void> clearGroupPhoto(String topicId) async {
+    final topic = await _ensureGroupOpen(topicId);
+    final ctrl = await topic.setPhoto(null);
+    if (!CtrlMessages.isSuccess(ctrl.code)) {
+      throw StateError(CtrlMessages.messageFor(ctrl.code));
+    }
+    final existing = await _db.dialogById(topic.name ?? topicId);
+    await _db.upsertDialog(
+      topicId: topic.name ?? topicId,
+      title: existing?.title ?? '',
+      clearPhotoFileId: true,
+    );
   }
 
   @override
@@ -734,6 +789,7 @@ class ChatRepositoryImpl implements ChatRepository {
         final un = public['un']?.toString().trim();
         if (un != null && un.isNotEmpty) username = un;
       }
+      final photoFileId = photoFromPublic(public);
       final existing = await _db.dialogById(topicId);
       final serverSeq = _serverSeqOf(c.seq);
       final priorServerSeq = _serverSeqOf(existing?.lastSeq);
@@ -777,6 +833,8 @@ class ChatRepositoryImpl implements ChatRepository {
         topicId: topicId,
         title: title,
         username: username ?? existing?.username,
+        photoFileId: photoFileId,
+        clearPhotoFileId: photoFileId == null,
         touched: c.touched ?? c.updated ?? existing?.touched,
         lastSeq: mergedSeq == 0 ? existing?.lastSeq : mergedSeq,
         lastPreview: useServerPreview ? serverPreview : existing?.lastPreview,
@@ -848,6 +906,7 @@ class ChatRepositoryImpl implements ChatRepository {
             touched: r.touched,
             lastMessagePreview: r.lastPreview.isEmpty ? null : r.lastPreview,
             username: r.username.isEmpty ? null : r.username,
+            photoFileId: r.photoFileId.isEmpty ? null : r.photoFileId,
             unread: r.unread < 0 ? 0 : r.unread,
             online:
                 !r.topicId.startsWith('grp') &&

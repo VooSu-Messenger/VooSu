@@ -206,6 +206,7 @@ class _ChatsListViewState extends State<ChatsListView> {
                 title: chat.title,
                 isGroup: isGroup,
                 online: !isGroup && chat.online,
+                photoFileId: chat.photoFileId,
                 size: 40,
               ),
               title: chat.title,

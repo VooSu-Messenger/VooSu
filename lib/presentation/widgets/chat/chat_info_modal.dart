@@ -9,6 +9,7 @@ Future<void> showChatInfoModal(
   required String topicId,
   required String title,
   bool online = false,
+  String? photoFileId,
 }) {
   final isGroup = topicId.startsWith('grp');
   final size = MediaQuery.sizeOf(context);
@@ -44,12 +45,14 @@ Future<void> showChatInfoModal(
                     ? GroupInfoScreen(
                         topicId: topicId,
                         title: title,
+                        photoFileId: photoFileId,
                         embedded: true,
                       )
                     : PeerProfileScreen(
                         topicId: topicId,
                         title: title,
                         online: online,
+                        photoFileId: photoFileId,
                         embedded: true,
                       ),
               ),

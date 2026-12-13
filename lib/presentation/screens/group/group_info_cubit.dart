@@ -1,38 +1,54 @@
+import 'dart:typed_data';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:voosu/data/local/avatar_cache.dart';
 import 'package:voosu/domain/entities/group_member.dart';
+import 'package:voosu/domain/usecases/chat/clear_group_photo.dart';
 import 'package:voosu/domain/usecases/chat/delete_group.dart';
+import 'package:voosu/domain/usecases/chat/get_group_photo.dart';
 import 'package:voosu/domain/usecases/chat/invite_to_group.dart';
 import 'package:voosu/domain/usecases/chat/kick_group_member.dart';
 import 'package:voosu/domain/usecases/chat/leave_chat.dart';
 import 'package:voosu/domain/usecases/chat/list_group_members.dart';
+import 'package:voosu/domain/usecases/chat/set_group_photo.dart';
 
 class GroupInfoState {
   const GroupInfoState({
     this.members = const [],
+    this.photoFileId,
     this.loading = true,
     this.busy = false,
+    this.uploadingPhoto = false,
     this.left = false,
     this.error,
   });
 
   final List<GroupMember> members;
+  final String? photoFileId;
   final bool loading;
   final bool busy;
+  final bool uploadingPhoto;
   final bool left;
   final String? error;
 
   GroupInfoState copyWith({
     List<GroupMember>? members,
+    String? photoFileId,
+    bool clearPhotoFileId = false,
     bool? loading,
     bool? busy,
+    bool? uploadingPhoto,
     bool? left,
     String? error,
     bool clearError = false,
   }) {
     return GroupInfoState(
       members: members ?? this.members,
+      photoFileId: clearPhotoFileId ? null : (photoFileId ?? this.photoFileId),
       loading: loading ?? this.loading,
       busy: busy ?? this.busy,
+      uploadingPhoto: uploadingPhoto ?? this.uploadingPhoto,
       left: left ?? this.left,
       error: clearError ? null : (error ?? this.error),
     );
@@ -44,19 +60,29 @@ class GroupInfoCubit extends Cubit<GroupInfoState> {
     this._topicId,
     this._myUserId,
     this._listMembers,
+    this._getPhoto,
+    this._setPhoto,
+    this._clearPhoto,
     this._invite,
     this._kick,
     this._leave,
     this._deleteGroup,
-  ) : super(const GroupInfoState());
+    this._avatars, {
+    String? initialPhotoFileId,
+  }) : super(GroupInfoState(photoFileId: initialPhotoFileId));
 
   final String _topicId;
   final String? _myUserId;
   final ListGroupMembers _listMembers;
+  final GetGroupPhoto _getPhoto;
+  final SetGroupPhoto _setPhoto;
+  final ClearGroupPhoto _clearPhoto;
   final InviteToGroup _invite;
   final KickGroupMember _kick;
   final LeaveChat _leave;
   final DeleteGroup _deleteGroup;
+  final AvatarCache _avatars;
+  final _picker = ImagePicker();
 
   String? get myUserId => _myUserId;
 
@@ -74,6 +100,8 @@ class GroupInfoCubit extends Cubit<GroupInfoState> {
   }
 
   bool get canInvite => me?.canManage ?? false;
+
+  bool get canManagePhoto => me?.canManage ?? false;
 
   bool get canDeleteGroup => me?.isOwner ?? false;
 
@@ -102,9 +130,82 @@ class GroupInfoCubit extends Cubit<GroupInfoState> {
     emit(state.copyWith(loading: true, clearError: true));
     try {
       final members = await _listMembers(_topicId);
-      emit(state.copyWith(members: members, loading: false));
+      final photo = await _getPhoto(_topicId);
+      emit(
+        state.copyWith(
+          members: members,
+          photoFileId: photo,
+          clearPhotoFileId: photo == null,
+          loading: false,
+        ),
+      );
     } catch (e) {
       emit(state.copyWith(loading: false, error: e.toString()));
+    }
+  }
+
+  Future<void> changePhoto({ImageSource source = ImageSource.gallery}) async {
+    if (state.busy || state.uploadingPhoto || !canManagePhoto) return;
+
+    final Uint8List bytes;
+    final String name;
+    try {
+      final file = await _picker.pickImage(
+        source: source,
+        maxWidth: 1280,
+        imageQuality: 85,
+      );
+      if (file == null) return;
+      bytes = await file.readAsBytes();
+      name = file.name;
+    } catch (e) {
+      emit(state.copyWith(error: e.toString()));
+      return;
+    }
+
+    final mime = _sniffImageMime(bytes);
+    if (mime == null) {
+      emit(state.copyWith(error: 'Выберите изображение (JPEG, PNG или WebP)'));
+      return;
+    }
+
+    final oldId = state.photoFileId;
+    emit(state.copyWith(uploadingPhoto: true, clearError: true));
+    try {
+      final newId = await _setPhoto(
+        _topicId,
+        bytes: bytes,
+        mime: mime,
+        name: name,
+      );
+      if (newId != null) {
+        await _avatars.put(newId, bytes);
+      }
+      if (oldId != null && oldId != newId) {
+        await _avatars.remove(oldId);
+      }
+      emit(
+        state.copyWith(
+          uploadingPhoto: false,
+          photoFileId: newId,
+          clearPhotoFileId: newId == null,
+        ),
+      );
+    } catch (e) {
+      emit(state.copyWith(uploadingPhoto: false, error: e.toString()));
+    }
+  }
+
+  Future<void> removePhoto() async {
+    if (state.busy || state.uploadingPhoto || !canManagePhoto) return;
+    final oldId = state.photoFileId;
+    emit(state.copyWith(uploadingPhoto: true, clearError: true));
+    try {
+      await _clearPhoto(_topicId);
+      if (oldId != null) await _avatars.remove(oldId);
+      emit(state.copyWith(uploadingPhoto: false, clearPhotoFileId: true));
+    } catch (e) {
+      emit(state.copyWith(uploadingPhoto: false, error: e.toString()));
     }
   }
 
@@ -156,5 +257,33 @@ class GroupInfoCubit extends Cubit<GroupInfoState> {
     } catch (e) {
       emit(state.copyWith(busy: false, error: e.toString()));
     }
+  }
+
+  String? _sniffImageMime(Uint8List bytes) {
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8 &&
+        bytes[2] == 0xFF) {
+      return 'image/jpeg';
+    }
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return 'image/png';
+    }
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'image/webp';
+    }
+    return null;
   }
 }

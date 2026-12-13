@@ -23,8 +23,10 @@ import 'package:voosu/domain/usecases/auth/login_token.dart';
 import 'package:voosu/domain/usecases/auth/logout.dart';
 import 'package:voosu/domain/usecases/auth/request_email_code.dart';
 import 'package:voosu/domain/usecases/auth/verify_email_code.dart';
+import 'package:voosu/domain/usecases/chat/clear_group_photo.dart';
 import 'package:voosu/domain/usecases/chat/delete_group.dart';
 import 'package:voosu/domain/usecases/chat/delete_message.dart';
+import 'package:voosu/domain/usecases/chat/get_group_photo.dart';
 import 'package:voosu/domain/usecases/chat/invite_to_group.dart';
 import 'package:voosu/domain/usecases/chat/kick_group_member.dart';
 import 'package:voosu/domain/usecases/chat/leave_chat.dart';
@@ -35,6 +37,7 @@ import 'package:voosu/domain/usecases/chat/observe_peer_online.dart';
 import 'package:voosu/domain/usecases/chat/observe_typing.dart';
 import 'package:voosu/domain/usecases/chat/send_message.dart';
 import 'package:voosu/domain/usecases/chat/send_typing.dart';
+import 'package:voosu/domain/usecases/chat/set_group_photo.dart';
 import 'package:voosu/domain/usecases/chats/create_group_chat.dart';
 import 'package:voosu/domain/usecases/chats/observe_chat_list.dart';
 import 'package:voosu/domain/usecases/connection/connect.dart';
@@ -120,6 +123,9 @@ Future<void> setupServiceLocator(AppConfig config) async {
     ..registerFactory(() => CreateGroupChat(getIt()))
     ..registerFactory(() => LeaveChat(getIt()))
     ..registerFactory(() => ListGroupMembers(getIt()))
+    ..registerFactory(() => GetGroupPhoto(getIt()))
+    ..registerFactory(() => SetGroupPhoto(getIt()))
+    ..registerFactory(() => ClearGroupPhoto(getIt()))
     ..registerFactory(() => InviteToGroup(getIt()))
     ..registerFactory(() => KickGroupMember(getIt()))
     ..registerFactory(() => DeleteGroup(getIt()))
@@ -165,10 +171,11 @@ Future<void> setupServiceLocator(AppConfig config) async {
         getIt(),
         getIt(),
         getIt(),
+        getIt(),
       ),
     )
-    ..registerFactoryParam<GroupInfoCubit, String, void>(
-      (topicId, _) => GroupInfoCubit(
+    ..registerFactoryParam<GroupInfoCubit, String, String?>(
+      (topicId, initialPhoto) => GroupInfoCubit(
         topicId,
         getIt<VooSuSdkGateway>().userId,
         getIt(),
@@ -176,6 +183,11 @@ Future<void> setupServiceLocator(AppConfig config) async {
         getIt(),
         getIt(),
         getIt(),
+        getIt(),
+        getIt(),
+        getIt(),
+        getIt(),
+        initialPhotoFileId: initialPhoto,
       ),
     );
 }

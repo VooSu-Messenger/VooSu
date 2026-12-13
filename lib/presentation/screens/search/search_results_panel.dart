@@ -86,6 +86,7 @@ class SearchResultsPanel extends StatelessWidget {
                           ? '@${chat.username}'
                           : null),
                   isGroup: chat.id.startsWith('grp'),
+                  photoFileId: chat.photoFileId,
                   onTap: () => onOpenChat(context, chat.id, chat.title),
                 ),
               const SizedBox(height: 8),
@@ -127,6 +128,7 @@ class SearchResultsPanel extends StatelessWidget {
                   _HitRow(
                     title: hit.title,
                     subtitle: hit.subtitle,
+                    photoFileId: hit.photoFileId,
                     onTap: () => onOpenChat(context, hit.topicId, hit.title),
                   ),
               const SizedBox(height: 8),
@@ -138,6 +140,7 @@ class SearchResultsPanel extends StatelessWidget {
                   title: hit.title,
                   subtitle: hit.topicId,
                   isGroup: true,
+                  photoFileId: hit.photoFileId,
                   onTap: () => onOpenChat(context, hit.topicId, hit.title),
                 ),
             ],
@@ -186,11 +189,13 @@ class _HitRow extends StatelessWidget {
     required this.onTap,
     this.subtitle,
     this.isGroup = false,
+    this.photoFileId,
   });
 
   final String title;
   final String? subtitle;
   final bool isGroup;
+  final String? photoFileId;
   final VoidCallback onTap;
 
   @override
@@ -203,7 +208,12 @@ class _HitRow extends StatelessWidget {
         decoration: BoxDecoration(borderRadius: SurfaceTokens.smRadius),
         child: Row(
           children: [
-            AvatarPlaceholder(title: title, size: 40, isGroup: isGroup),
+            AvatarPlaceholder(
+              title: title,
+              size: 40,
+              isGroup: isGroup,
+              photoFileId: photoFileId,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(

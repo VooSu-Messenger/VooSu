@@ -1,25 +1,31 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/domain/entities/search_hit.dart';
 import 'package:voosu/domain/usecases/search/search_contacts.dart';
 import 'package:voosu/presentation/screens/group/group_info_cubit.dart';
 import 'package:voosu/presentation/widgets/app_scaffold.dart';
+import 'package:voosu/presentation/widgets/avatar_placeholder.dart';
 
 class GroupInfoScreen extends StatelessWidget {
   const GroupInfoScreen({
     super.key,
     required this.topicId,
     required this.title,
+    this.photoFileId,
     this.embedded = false,
   });
 
   final String topicId;
   final String title;
+  final String? photoFileId;
   final bool embedded;
 
   Future<void> _confirmLeave(BuildContext context) async {
@@ -111,11 +117,72 @@ class GroupInfoScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _changePhoto(BuildContext context) async {
+    final cubit = context.read<GroupInfoCubit>();
+    if (!cubit.canManagePhoto) return;
+    final l10n = context.l10n;
+    final hasPhoto = cubit.state.photoFileId != null;
+    final cameraAvailable = !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        void pick(ImageSource source) {
+          Navigator.of(sheetContext).pop();
+          cubit.changePhoto(source: source);
+        }
+
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: Text(l10n.changePhoto),
+                onTap: () => pick(ImageSource.gallery),
+              ),
+              if (cameraAvailable)
+                ListTile(
+                  leading: const Icon(Icons.photo_camera_outlined),
+                  title: Text(l10n.takePhoto),
+                  onTap: () => pick(ImageSource.camera),
+                ),
+              if (hasPhoto)
+                ListTile(
+                  leading: Icon(
+                    Icons.delete_outline_rounded,
+                    color: Theme.of(sheetContext).colorScheme.error,
+                  ),
+                  title: Text(
+                    l10n.removePhoto,
+                    style: TextStyle(
+                      color: Theme.of(sheetContext).colorScheme.error,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    cubit.removePhoto();
+                  },
+                ),
+              ListTile(
+                leading: const Icon(Icons.close_rounded),
+                title: Text(l10n.cancel),
+                onTap: () => Navigator.of(sheetContext).pop(),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return BlocProvider(
-      create: (_) => getIt<GroupInfoCubit>(param1: topicId)..load(),
+      create: (_) =>
+          getIt<GroupInfoCubit>(param1: topicId, param2: photoFileId)..load(),
       child: BlocListener<GroupInfoCubit, GroupInfoState>(
         listenWhen: (prev, next) => !prev.left && next.left,
         listener: (context, state) {
@@ -135,7 +202,9 @@ class GroupInfoScreen extends StatelessWidget {
                   }
                   return IconButton(
                     tooltip: l10n.inviteMember,
-                    onPressed: state.busy ? null : () => _invite(context),
+                    onPressed: state.busy || state.uploadingPhoto
+                        ? null
+                        : () => _invite(context),
                     icon: const Icon(Icons.person_add_alt_1),
                   );
                 },
@@ -160,6 +229,56 @@ class GroupInfoScreen extends StatelessWidget {
                           ),
                         ],
                       ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                      child: Column(
+                        children: [
+                          GestureDetector(
+                            onTap:
+                                cubit.canManagePhoto &&
+                                    !state.busy &&
+                                    !state.uploadingPhoto
+                                ? () => _changePhoto(context)
+                                : null,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                AvatarPlaceholder(
+                                  title: title,
+                                  size: 88,
+                                  isGroup: true,
+                                  photoFileId: state.photoFileId,
+                                ),
+                                if (state.uploadingPhoto)
+                                  const SizedBox(
+                                    width: 28,
+                                    height: 28,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            title,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          if (cubit.canManagePhoto) ...[
+                            const SizedBox(height: 4),
+                            TextButton(
+                              onPressed: state.busy || state.uploadingPhoto
+                                  ? null
+                                  : () => _changePhoto(context),
+                              child: Text(l10n.changePhoto),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                     Expanded(
                       child: ListView.separated(
                         itemCount: state.members.length,
@@ -173,7 +292,11 @@ class GroupInfoScreen extends StatelessWidget {
                             if (isMe) l10n.you,
                           ].join(' · ');
                           return ListTile(
-                            leading: const Icon(Icons.person),
+                            leading: AvatarPlaceholder(
+                              title: member.title,
+                              size: 40,
+                              photoFileId: member.photoFileId,
+                            ),
                             title: Text(member.title),
                             subtitle: subtitle.isEmpty ? null : Text(subtitle),
                             trailing: cubit.canKick(member)

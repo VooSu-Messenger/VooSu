@@ -5,12 +5,14 @@ class SearchHit {
     required this.topicId,
     required this.title,
     this.username,
+    this.photoFileId,
     this.kind = SearchHitKind.person,
   });
 
   final String topicId;
   final String title;
   final String? username;
+  final String? photoFileId;
   final SearchHitKind kind;
 
   String get subtitle {

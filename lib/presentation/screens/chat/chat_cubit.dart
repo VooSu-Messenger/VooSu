@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:voosu/data/local/draft_store.dart';
 import 'package:voosu/domain/entities/chat_message.dart';
 import 'package:voosu/domain/entities/connection_status.dart';
+import 'package:voosu/domain/entities/chat.dart';
 import 'package:voosu/domain/usecases/chat/delete_message.dart';
 import 'package:voosu/domain/usecases/chat/leave_chat.dart';
 import 'package:voosu/domain/usecases/chat/load_earlier_messages.dart';
@@ -12,6 +13,7 @@ import 'package:voosu/domain/usecases/chat/observe_peer_online.dart';
 import 'package:voosu/domain/usecases/chat/observe_typing.dart';
 import 'package:voosu/domain/usecases/chat/send_message.dart';
 import 'package:voosu/domain/usecases/chat/send_typing.dart';
+import 'package:voosu/domain/usecases/chats/observe_chat_list.dart';
 import 'package:voosu/domain/usecases/connection/connect.dart';
 import 'package:voosu/domain/usecases/connection/watch_connection.dart';
 
@@ -26,6 +28,7 @@ class ChatState {
     this.left = false,
     this.peerTyping = false,
     this.peerOnline = false,
+    this.photoFileId,
     this.connectionStatus = ConnectionStatus.connected,
     this.composerLocked = false,
     this.error,
@@ -40,6 +43,7 @@ class ChatState {
   final bool left;
   final bool peerTyping;
   final bool peerOnline;
+  final String? photoFileId;
   final ConnectionStatus connectionStatus;
   final bool composerLocked;
   final String? error;
@@ -54,6 +58,8 @@ class ChatState {
     bool? left,
     bool? peerTyping,
     bool? peerOnline,
+    String? photoFileId,
+    bool clearPhotoFileId = false,
     ConnectionStatus? connectionStatus,
     bool? composerLocked,
     String? error,
@@ -69,6 +75,7 @@ class ChatState {
       left: left ?? this.left,
       peerTyping: peerTyping ?? this.peerTyping,
       peerOnline: peerOnline ?? this.peerOnline,
+      photoFileId: clearPhotoFileId ? null : (photoFileId ?? this.photoFileId),
       connectionStatus: connectionStatus ?? this.connectionStatus,
       composerLocked: composerLocked ?? this.composerLocked,
       error: clearError ? null : (error ?? this.error),
@@ -87,6 +94,7 @@ class ChatCubit extends Cubit<ChatState> {
     this._observeTyping,
     this._deleteMessage,
     this._observePeerOnline,
+    this._observeChatList,
     this._watchConnection,
     this._connect,
     this._drafts,
@@ -101,6 +109,7 @@ class ChatCubit extends Cubit<ChatState> {
   final ObserveTyping _observeTyping;
   final DeleteMessage _deleteMessage;
   final ObservePeerOnline _observePeerOnline;
+  final ObserveChatList _observeChatList;
   final WatchConnection _watchConnection;
   final Connect _connect;
   final DraftStore _drafts;
@@ -108,6 +117,7 @@ class ChatCubit extends Cubit<ChatState> {
   StreamSubscription<List<ChatMessage>>? _sub;
   StreamSubscription<void>? _typingSub;
   StreamSubscription<bool>? _onlineSub;
+  StreamSubscription<List<Chat>>? _chatsSub;
   StreamSubscription<ConnectionStatus>? _connectionSub;
   Timer? _typingClearTimer;
   Timer? _typingSendTimer;
@@ -135,6 +145,7 @@ class ChatCubit extends Cubit<ChatState> {
     _sub?.cancel();
     _typingSub?.cancel();
     _onlineSub?.cancel();
+    _chatsSub?.cancel();
     _connectionSub?.cancel();
     _typingClearTimer?.cancel();
 
@@ -161,6 +172,21 @@ class ChatCubit extends Cubit<ChatState> {
         }
       });
     }
+    _chatsSub = _observeChatList().listen((chats) {
+      Chat? match;
+      for (final c in chats) {
+        if (c.id == _topicId) {
+          match = c;
+          break;
+        }
+      }
+      final photo = match?.photoFileId;
+      if (state.photoFileId != photo) {
+        emit(
+          state.copyWith(photoFileId: photo, clearPhotoFileId: photo == null),
+        );
+      }
+    });
     _connectionSub = _watchConnection().listen((status) {
       if (!isClosed) {
         emit(state.copyWith(connectionStatus: status));
@@ -253,6 +279,7 @@ class ChatCubit extends Cubit<ChatState> {
     _typingSendTimer?.cancel();
     await _typingSub?.cancel();
     await _onlineSub?.cancel();
+    await _chatsSub?.cancel();
     await _connectionSub?.cancel();
     await _sub?.cancel();
     return super.close();

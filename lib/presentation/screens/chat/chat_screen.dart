@@ -124,12 +124,17 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  void _openPeerOrGroup(BuildContext context, {required bool online}) {
+  void _openPeerOrGroup(
+    BuildContext context, {
+    required bool online,
+    String? photoFileId,
+  }) {
     showChatInfoModal(
       context,
       topicId: widget.topicId,
       title: widget.title,
       online: online,
+      photoFileId: photoFileId,
     );
   }
 
@@ -158,6 +163,7 @@ class _ChatScreenState extends State<ChatScreen> {
               buildWhen: (prev, next) =>
                   prev.peerTyping != next.peerTyping ||
                   prev.peerOnline != next.peerOnline ||
+                  prev.photoFileId != next.photoFileId ||
                   prev.composerLocked != next.composerLocked ||
                   prev.connectionStatus != next.connectionStatus ||
                   prev.sending != next.sending,
@@ -168,8 +174,11 @@ class _ChatScreenState extends State<ChatScreen> {
                 return AppScaffold(
                   title: widget.title,
                   subtitle: _subtitle(headerState, l10n),
-                  onTitleTap: () =>
-                      _openPeerOrGroup(context, online: headerState.peerOnline),
+                  onTitleTap: () => _openPeerOrGroup(
+                    context,
+                    online: headerState.peerOnline,
+                    photoFileId: headerState.photoFileId,
+                  ),
                   backgroundColor: AppColors.bgChat,
                   appBarColor: AppColors.bgChat,
                   automaticallyImplyLeading: !wide,
@@ -184,6 +193,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     size: 32,
                     isGroup: isGroup,
                     online: !isGroup && headerState.peerOnline,
+                    photoFileId: headerState.photoFileId,
                   ),
                   body: Column(
                     children: [

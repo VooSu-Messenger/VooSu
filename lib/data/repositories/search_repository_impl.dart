@@ -209,6 +209,7 @@ class SearchRepositoryImpl implements SearchRepository {
           topicId: topicId,
           title: titleFromPublic(public, fallback: topicId),
           username: username,
+          photoFileId: photoFromPublic(public),
           kind: isGroup ? SearchHitKind.group : SearchHitKind.person,
         ),
       );

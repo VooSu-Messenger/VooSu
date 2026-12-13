@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:voosu/domain/entities/chat.dart';
 import 'package:voosu/domain/entities/chat_message.dart';
 import 'package:voosu/domain/entities/group_member.dart';
@@ -14,6 +16,17 @@ abstract class ChatRepository {
   Future<void> leaveChat(String topicId);
 
   Future<List<GroupMember>> listGroupMembers(String topicId);
+
+  Future<String?> groupPhotoFileId(String topicId);
+
+  Future<String?> setGroupPhoto(
+    String topicId, {
+    required Uint8List bytes,
+    required String mime,
+    String name = '',
+  });
+
+  Future<void> clearGroupPhoto(String topicId);
 
   Future<void> inviteToGroup(String topicId, String userId);
 

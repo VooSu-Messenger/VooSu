@@ -11,6 +11,7 @@ class DialogRows extends Table {
   TextColumn get topicId => text()();
   TextColumn get title => text().withDefault(const Constant(''))();
   TextColumn get username => text().withDefault(const Constant(''))();
+  TextColumn get photoFileId => text().withDefault(const Constant(''))();
   DateTimeColumn get touched => dateTime().nullable()();
   IntColumn get lastSeq => integer().nullable()();
   TextColumn get lastPreview => text().withDefault(const Constant(''))();
@@ -66,7 +67,7 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
       );
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -76,6 +77,9 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
     onUpgrade: (m, from, to) async {
       if (from < 2) {
         await m.addColumn(dialogRows, dialogRows.username);
+      }
+      if (from < 3) {
+        await m.addColumn(dialogRows, dialogRows.photoFileId);
       }
     },
   );
@@ -204,6 +208,8 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
     required String topicId,
     required String title,
     String? username,
+    String? photoFileId,
+    bool clearPhotoFileId = false,
     DateTime? touched,
     int? lastSeq,
     String? lastPreview,
@@ -215,6 +221,7 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
         topicId: topicId,
         title: Value(title),
         username: Value(username ?? ''),
+        photoFileId: Value(photoFileId ?? ''),
         touched: Value(touched),
         lastSeq: Value(lastSeq),
         lastPreview: Value(lastPreview ?? ''),
@@ -225,6 +232,11 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
         (_) => DialogRowsCompanion(
           title: title.isNotEmpty ? Value(title) : const Value.absent(),
           username: username != null ? Value(username) : const Value.absent(),
+          photoFileId: clearPhotoFileId
+              ? const Value('')
+              : (photoFileId != null
+                    ? Value(photoFileId)
+                    : const Value.absent()),
           touched: touched != null ? Value(touched) : const Value.absent(),
           lastSeq: lastSeq != null ? Value(lastSeq) : const Value.absent(),
           lastPreview: lastPreview != null
@@ -447,6 +459,8 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
           await upsertDialog(
             topicId: toId,
             title: fromDialog.title,
+            username: fromDialog.username,
+            photoFileId: fromDialog.photoFileId,
             touched: fromDialog.touched,
             lastSeq: fromDialog.lastSeq,
             lastPreview: fromDialog.lastPreview,
@@ -464,6 +478,12 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
             title: toDialog.title.isNotEmpty
                 ? toDialog.title
                 : fromDialog.title,
+            username: toDialog.username.isNotEmpty
+                ? toDialog.username
+                : fromDialog.username,
+            photoFileId: toDialog.photoFileId.isNotEmpty
+                ? toDialog.photoFileId
+                : fromDialog.photoFileId,
             touched: preferFrom ? fromTouched : toTouched,
             lastSeq: preferFrom
                 ? (fromDialog.lastSeq ?? toDialog.lastSeq)
