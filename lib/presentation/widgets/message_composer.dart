@@ -3,6 +3,59 @@ import 'package:voosu/core/theme/app_theme.dart';
 import 'package:voosu/core/theme/surface_tokens.dart';
 import 'package:voosu/presentation/widgets/pressable_scale.dart';
 
+const _emojis = [
+  '😀',
+  '😃',
+  '😄',
+  '😁',
+  '😆',
+  '😅',
+  '😂',
+  '🤣',
+  '😊',
+  '😇',
+  '🙂',
+  '😉',
+  '😍',
+  '🥰',
+  '😘',
+  '😋',
+  '😎',
+  '🤩',
+  '🥳',
+  '🤔',
+  '😐',
+  '😴',
+  '😢',
+  '😭',
+  '😡',
+  '🤯',
+  '😱',
+  '🤗',
+  '🙄',
+  '😬',
+  '👍',
+  '👎',
+  '👌',
+  '✌️',
+  '🤞',
+  '🙏',
+  '👏',
+  '🙌',
+  '💪',
+  '👋',
+  '❤️',
+  '💔',
+  '🔥',
+  '⭐',
+  '✨',
+  '🎉',
+  '🎁',
+  '💯',
+  '✅',
+  '❌',
+];
+
 class MessageComposer extends StatelessWidget {
   const MessageComposer({
     super.key,
@@ -14,6 +67,8 @@ class MessageComposer extends StatelessWidget {
     this.focusNode,
     this.enabled = true,
     this.header,
+    this.onAttach,
+    this.uploadProgress,
   });
 
   final TextEditingController controller;
@@ -24,6 +79,59 @@ class MessageComposer extends StatelessWidget {
   final bool sending;
   final bool enabled;
   final Widget? header;
+  final VoidCallback? onAttach;
+  final double? uploadProgress;
+
+  Future<void> _pickEmoji(BuildContext context) async {
+    final emoji = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: AppColors.bgList,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(SurfaceTokens.radiusLg),
+        ),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: 280,
+          child: GridView.builder(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 48,
+            ),
+            itemCount: _emojis.length,
+            itemBuilder: (context, index) {
+              final e = _emojis[index];
+              return InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => Navigator.of(sheetContext).pop(e),
+                child: Center(
+                  child: Text(e, style: const TextStyle(fontSize: 26)),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    if (emoji == null) return;
+    _insertAtCursor(emoji);
+    focusNode?.requestFocus();
+  }
+
+  void _insertAtCursor(String text) {
+    final value = controller.value;
+    final sel = value.selection;
+    final start = sel.isValid ? sel.start : value.text.length;
+    final end = sel.isValid ? sel.end : value.text.length;
+    final newText = value.text.replaceRange(start, end, text);
+    controller.value = TextEditingValue(
+      text: newText,
+      selection: TextSelection.collapsed(offset: start + text.length),
+    );
+    onChanged(newText);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,11 +148,29 @@ class MessageComposer extends StatelessWidget {
               child: SizedBox(height: 1, width: double.infinity),
             ),
             ?header,
+            if (uploadProgress != null)
+              LinearProgressIndicator(
+                value: uploadProgress! > 0 ? uploadProgress : null,
+                minHeight: 3,
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
+                  if (onAttach != null)
+                    IconButton(
+                      tooltip: 'Прикрепить фото',
+                      onPressed: enabled && uploadProgress == null
+                          ? onAttach
+                          : null,
+                      icon: const Icon(Icons.attach_file_rounded),
+                    ),
+                  IconButton(
+                    tooltip: 'Эмодзи',
+                    onPressed: enabled ? () => _pickEmoji(context) : null,
+                    icon: const Icon(Icons.emoji_emotions_outlined),
+                  ),
                   Expanded(
                     child: DecoratedBox(
                       decoration: BoxDecoration(

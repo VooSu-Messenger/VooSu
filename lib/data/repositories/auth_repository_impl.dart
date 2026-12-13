@@ -137,6 +137,62 @@ class AuthRepositoryImpl implements AuthRepository {
     return _fromCtrl(ctrl, stored?.email);
   }
 
+  @override
+  Future<void> requestEmailChange(String newEmail) async {
+    _requireAuthorized();
+    try {
+      final ctrl = await _sdk.changeEmailRequest(newEmail);
+      if (!CtrlMessages.isSuccess(ctrl.code)) {
+        _throwEmailCtrl(ctrl);
+      }
+    } on ArgumentError catch (e) {
+      throw AuthException(
+        e.message?.toString() ?? CtrlMessages.messageFor(400),
+        code: 400,
+      );
+    }
+  }
+
+  @override
+  Future<String> confirmEmailChange(String newEmail, String code) async {
+    _requireAuthorized();
+    final normalized = newEmail.trim().toLowerCase();
+    try {
+      final ctrl = await _sdk.changeEmailConfirm(normalized, code);
+      if (!CtrlMessages.isSuccess(ctrl.code)) {
+        _throwEmailCtrl(ctrl);
+      }
+      final params = _paramsOf(ctrl);
+      final confirmed =
+          params?['email']?.toString().trim().toLowerCase() ?? normalized;
+      final stored = await readSession();
+      if (stored != null) {
+        await saveSession(
+          Session(token: stored.token, userId: stored.userId, email: confirmed),
+        );
+      }
+      return confirmed;
+    } on ArgumentError catch (e) {
+      throw AuthException(
+        e.message?.toString() ?? CtrlMessages.messageFor(400),
+        code: 400,
+      );
+    }
+  }
+
+  void _requireAuthorized() {
+    if (!_sdk.isConnected || !_sdk.isAuthorized) {
+      throw AuthException('Нет соединения с сервером', code: 503);
+    }
+  }
+
+  Never _throwEmailCtrl(sdk.CtrlMessage ctrl) {
+    if (ctrl.code == 409) {
+      throw AuthException('Этот email уже занят', code: 409);
+    }
+    _throwCtrl(ctrl);
+  }
+
   String? _defaultUsername(String? email) {
     if (email == null || email.isEmpty) {
       return null;

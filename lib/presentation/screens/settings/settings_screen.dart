@@ -13,6 +13,7 @@ import 'package:voosu/presentation/screens/settings/settings_menu_tile.dart';
 import 'package:voosu/presentation/screens/settings/settings_photo_sheet.dart';
 import 'package:voosu/presentation/widgets/app_scaffold.dart';
 import 'package:voosu/presentation/widgets/avatar_placeholder.dart';
+import 'package:voosu/presentation/widgets/own_avatar.dart';
 import 'package:voosu/presentation/widgets/skeleton.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -246,12 +247,15 @@ class _PhotoAvatar extends StatelessWidget {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            AvatarPlaceholder(
-              title: title,
-              size: _size,
-              photoFileId: state.photoFileId,
-              image: preview == null ? null : MemoryImage(preview),
-            ),
+            if (preview != null)
+              AvatarPlaceholder(
+                title: title,
+                size: _size,
+                photoFileId: state.photoFileId,
+                image: MemoryImage(preview),
+              )
+            else
+              const OwnAvatar(size: _size, showLoading: false),
             if (state.uploadingPhoto)
               Container(
                 width: _size,

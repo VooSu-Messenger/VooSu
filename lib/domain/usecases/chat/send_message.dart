@@ -5,6 +5,9 @@ class SendMessage {
 
   final ChatRepository _chats;
 
-  Future<void> call(String topicId, String text) =>
-      _chats.sendMessage(topicId, text);
+  Future<void> call(
+    String topicId,
+    String text, {
+    Map<String, dynamic>? head,
+  }) => _chats.sendMessage(topicId, text, head: head);
 }

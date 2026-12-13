@@ -6,18 +6,29 @@ import 'package:uuid/uuid.dart';
 import 'package:voosu/core/errors/ctrl_guard.dart';
 import 'package:voosu/core/utils/public_name.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
+import 'package:voosu/data/local/avatar_cache.dart';
 import 'package:voosu/data/local/local_message_database.dart';
+import 'package:voosu/data/local/media_cache.dart';
 import 'package:voosu/data/local/outbox_worker.dart';
+import 'package:voosu/data/local/pending_upload_store.dart';
 import 'package:voosu/domain/entities/chat.dart';
 import 'package:voosu/domain/entities/chat_message.dart';
 import 'package:voosu/domain/entities/connection_status.dart';
 import 'package:voosu/domain/entities/group_member.dart';
+import 'package:voosu/domain/entities/message_attachment.dart';
 import 'package:voosu/domain/entities/message_delivery_status.dart';
 import 'package:voosu/domain/repositories/chat_repository.dart';
 import 'package:voosu_sdk/voosu_sdk.dart' as sdk;
 
 class ChatRepositoryImpl implements ChatRepository {
-  ChatRepositoryImpl(this._sdk, this._db, this._outbox) {
+  ChatRepositoryImpl(
+    this._sdk,
+    this._db,
+    this._outbox,
+    this._avatars,
+    this._media,
+    this._pendingUploads,
+  ) {
     _connectionSub = _sdk.status.listen((status) {
       if (status == ConnectionStatus.connected) {
         unawaited(_onReconnected());
@@ -28,6 +39,10 @@ class ChatRepositoryImpl implements ChatRepository {
   final VooSuSdkGateway _sdk;
   final LocalMessageDatabase _db;
   final OutboxWorker _outbox;
+  final AvatarCache _avatars;
+  final MediaCache _media;
+  final PendingUploadStore _pendingUploads;
+  final Set<String> _resumingUploads = {};
   final _uuid = const Uuid();
 
   sdk.Me? _me;
@@ -46,6 +61,48 @@ class ChatRepositoryImpl implements ChatRepository {
     try {
       await bootstrap();
       await _outbox.flush();
+    } catch (_) {}
+    unawaited(_avatars.retryPending());
+    unawaited(_prefetchAvatarsFromDb());
+    unawaited(_resumePendingUploads());
+  }
+
+  Future<void> _resumePendingUploads() async {
+    for (final item in _pendingUploads.list()) {
+      if (!_sdk.isConnected) return;
+      if (_resumingUploads.contains(item.id)) continue;
+      if (_pendingUploads.isStale(item)) {
+        await _pendingUploads.remove(item.id);
+        continue;
+      }
+      final bytes = await _pendingUploads.readBytes(item);
+      if (bytes == null || bytes.isEmpty) {
+        await _pendingUploads.remove(item.id);
+        continue;
+      }
+      await _pendingUploads.bumpAttempts(item);
+      try {
+        await _sendAttachment(
+          item.topicId,
+          bytes: bytes,
+          mime: item.mime,
+          name: item.name,
+          head: item.head,
+          pending: item,
+        );
+      } catch (_) {
+        //
+      }
+    }
+  }
+
+  Future<void> _prefetchAvatarsFromDb() async {
+    try {
+      final rows = await _db.allDialogs();
+      await _avatars.prefetch([
+        for (final r in rows)
+          if (r.photoFileId.trim().isNotEmpty) r.photoFileId,
+      ]);
     } catch (_) {}
   }
 
@@ -81,8 +138,9 @@ class ChatRepositoryImpl implements ChatRepository {
       final bt = b.touched ?? DateTime.fromMillisecondsSinceEpoch(0);
       return bt.compareTo(at);
     });
-    final deadline = DateTime.now().add(const Duration(seconds: 12));
-    for (final d in dialogs.take(20)) {
+
+    final deadline = DateTime.now().add(const Duration(seconds: 45));
+    for (final d in dialogs) {
       if (DateTime.now().isAfter(deadline) || !_sdk.isConnected) {
         break;
       }
@@ -224,6 +282,10 @@ class ChatRepositoryImpl implements ChatRepository {
           topicId != null &&
           topicId.isNotEmpty) {
         _setOnline(topicId, event.what == 'on');
+        if (event.what == 'off' && !topicId.startsWith('grp')) {
+          final seenAt = event.contact.lastSeen ?? DateTime.now();
+          unawaited(_db.updateDialogLastSeen(topicId, seenAt));
+        }
         return;
       }
       onLive();
@@ -259,6 +321,7 @@ class ChatRepositoryImpl implements ChatRepository {
     _onlineByTopic.clear();
     _outbox.stop();
     await _db.clearAll();
+    await _media.clearAll();
   }
 
   void dispose() {
@@ -315,6 +378,7 @@ class ChatRepositoryImpl implements ChatRepository {
         }),
       );
 
+      unawaited(_prefetchAvatarsFromDb());
       try {
         await bootstrap();
       } catch (_) {}
@@ -379,6 +443,15 @@ class ChatRepositoryImpl implements ChatRepository {
         }
       } catch (_) {}
     }
+    await _db.deleteDialogAndMessages(resolved);
+    if (topicId != resolved) {
+      await _db.deleteDialogAndMessages(topicId);
+    }
+  }
+
+  @override
+  Future<void> deleteLocalDialog(String topicId) async {
+    final resolved = _client.getChat(topicId).name ?? topicId;
     await _db.deleteDialogAndMessages(resolved);
     if (topicId != resolved) {
       await _db.deleteDialogAndMessages(topicId);
@@ -537,7 +610,7 @@ class ChatRepositoryImpl implements ChatRepository {
   @override
   Stream<List<ChatMessage>> watchMessages(String topicId) {
     return Stream<List<ChatMessage>>.multi((controller) async {
-      final subscriptions = <StreamSubscription<dynamic>>[];
+      var watchId = topicId;
 
       void emitRows(List<MessageRow> rows) {
         if (!controller.isClosed) {
@@ -545,7 +618,14 @@ class ChatRepositoryImpl implements ChatRepository {
         }
       }
 
-      subscriptions.add(_db.watchMessages(topicId).listen(emitRows));
+      StreamSubscription<List<MessageRow>>? dbSub;
+      void bindDb(String id) {
+        dbSub?.cancel();
+        watchId = id;
+        dbSub = _db.watchMessages(id).listen(emitRows);
+      }
+
+      bindDb(topicId);
 
       StreamSubscription<dynamic>? liveSub;
       StreamSubscription<dynamic>? delSub;
@@ -555,26 +635,21 @@ class ChatRepositoryImpl implements ChatRepository {
         await delSub?.cancel();
         if (!_sdk.isConnected) return;
         await openChat(topicId);
-        final resolved = _client.getChat(topicId).name ?? topicId;
+        final resolved = await _resolveTopicId(topicId);
+        if (resolved != watchId) {
+          bindDb(resolved);
+          emitRows(await _db.messagesForTopic(resolved));
+        }
         final topic = _client.getChat(resolved);
         liveSub = topic.onNewMessage.listen((data) {
-          if (data != null) {
-            unawaited(_persistSdkMessages(resolved, [data]));
-            return;
-          }
-          final msgs = topic.messages;
-          if (msgs.isNotEmpty) {
-            unawaited(_persistSdkMessages(resolved, [msgs.last]));
-          }
+          if (data == null) return;
+          unawaited(_persistSdkMessages(resolved, [data]));
         });
         delSub = topic.onUserStatus.listen((pres) {
           if (pres.what != 'del') return;
           final seqs = _expandDelSeq(pres.delseq);
           if (seqs.isEmpty) return;
           unawaited(_db.deleteMessagesBySeq(resolved, seqs));
-          if (topicId != resolved) {
-            unawaited(_db.deleteMessagesBySeq(topicId, seqs));
-          }
         });
       }
 
@@ -582,20 +657,17 @@ class ChatRepositoryImpl implements ChatRepository {
         await attachLive();
       } catch (_) {}
 
-      subscriptions.add(
-        _sdk.status.listen((status) {
-          if (status == ConnectionStatus.connected) {
-            unawaited(attachLive().catchError((_) {}));
-          }
-        }),
-      );
+      final statusSub = _sdk.status.listen((status) {
+        if (status == ConnectionStatus.connected) {
+          unawaited(attachLive().catchError((_) {}));
+        }
+      });
 
       controller.onCancel = () {
         liveSub?.cancel();
         delSub?.cancel();
-        for (final sub in subscriptions) {
-          sub.cancel();
-        }
+        dbSub?.cancel();
+        statusSub.cancel();
       };
     });
   }
@@ -701,12 +773,26 @@ class ChatRepositoryImpl implements ChatRepository {
   }
 
   @override
-  Future<void> sendMessage(String topicId, String text) async {
+  Future<void> sendMessage(
+    String topicId,
+    String text, {
+    Map<String, dynamic>? head,
+  }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
+    final headJson = _encodeHead(head);
+
+    var canonical = topicId;
+    if (_sdk.isConnected) {
+      try {
+        canonical = await _resolveTopicId(topicId);
+      } catch (_) {
+        canonical = topicId;
+      }
+    }
 
     final clientId = _uuid.v4();
-    final localSeq = await _db.nextLocalSeq(topicId);
+    final localSeq = await _db.nextLocalSeq(canonical);
     final now = DateTime.now();
     final fromUserId = _sdk.userId ?? '';
     final payload = {'text': trimmed};
@@ -714,16 +800,17 @@ class ChatRepositoryImpl implements ChatRepository {
 
     await _db.insertQueuedMessage(
       clientId: clientId,
-      topicId: topicId,
+      topicId: canonical,
       seq: localSeq,
       text: trimmed,
       fromUserId: fromUserId,
       sentAt: now,
       payloadJson: payloadJson,
+      headJson: headJson,
     );
 
     await _db.updateDialogPreview(
-      topicId: topicId,
+      topicId: canonical,
       preview: trimmed,
       isMine: true,
       seq: localSeq,
@@ -731,8 +818,224 @@ class ChatRepositoryImpl implements ChatRepository {
     );
 
     if (_sdk.isConnected) {
-      await _outbox.flush();
+      await _outbox.flushTopic(canonical);
     }
+  }
+
+  @override
+  Future<void> sendAttachment(
+    String topicId, {
+    required Uint8List bytes,
+    required String mime,
+    String name = '',
+    Map<String, dynamic>? head,
+    void Function(double fraction)? onProgress,
+  }) async {
+    if (bytes.isEmpty) return;
+    if (!_sdk.isConnected) {
+      throw StateError('Нет соединения: вложение нельзя отправить офлайн');
+    }
+    return _sendAttachment(
+      topicId,
+      bytes: bytes,
+      mime: mime,
+      name: name,
+      head: head,
+      onProgress: onProgress,
+    );
+  }
+
+  Future<void> _sendAttachment(
+    String topicId, {
+    required Uint8List bytes,
+    required String mime,
+    String name = '',
+    Map<String, dynamic>? head,
+    void Function(double fraction)? onProgress,
+    PendingUpload? pending,
+  }) async {
+    if (pending != null && !_resumingUploads.add(pending.id)) return;
+    String? inFlightId = pending?.id;
+    try {
+      final entry =
+          pending ??
+          await _pendingUploads.add(
+            id: _uuid.v4(),
+            topicId: topicId,
+            fingerprint: 'app:${_uuid.v4()}',
+            bytes: bytes,
+            mime: mime.trim().toLowerCase(),
+            name: name,
+            head: head,
+          );
+      if (pending == null && entry != null) {
+        inFlightId = entry.id;
+        _resumingUploads.add(entry.id);
+      }
+      await _uploadAndPublish(
+        topicId,
+        bytes: bytes,
+        mime: mime,
+        name: name,
+        head: head,
+        onProgress: onProgress,
+        fingerprint: entry?.fingerprint,
+      );
+      if (entry != null) await _pendingUploads.remove(entry.id);
+    } finally {
+      if (inFlightId != null) _resumingUploads.remove(inFlightId);
+    }
+  }
+
+  Future<void> _uploadAndPublish(
+    String topicId, {
+    required Uint8List bytes,
+    required String mime,
+    required String name,
+    Map<String, dynamic>? head,
+    void Function(double fraction)? onProgress,
+    String? fingerprint,
+  }) async {
+    final canonical = await _resolveTopicId(topicId);
+    final topic = _client.getChat(canonical);
+    final mimeType = mime.trim().toLowerCase();
+    final uploaded = await _client.uploadFile(
+      bytes,
+      mime: mimeType,
+      name: name,
+      fingerprint: fingerprint,
+      onProgress: (p) => onProgress?.call(p.fraction),
+    );
+    final wire =
+        (mimeType.startsWith('image/')
+                ? sdk.MessageContent.imageFrom(uploaded)
+                : sdk.MessageContent.fileFrom(uploaded))
+            .toWire();
+
+    final ctrl = await topic.sendMessage(
+      wire,
+      head: (head == null || head.isEmpty) ? null : head,
+    );
+    ensureCtrlSuccess(ctrl?.code);
+
+    unawaited(_media.put(uploaded.fileId, bytes));
+
+    final seqRaw = ctrl?.params is Map ? ctrl!.params['seq'] : null;
+    final serverSeq = seqRaw is int
+        ? seqRaw
+        : int.tryParse(seqRaw?.toString() ?? '');
+    if (serverSeq == null) return;
+
+    final attachment = MessageAttachment.fromContent(wire);
+    final label = attachment?.previewLabel ?? uploaded.name;
+    await _db.applyServerMessage(
+      topicId: canonical,
+      serverSeq: serverSeq,
+      text: label,
+      fromUserId: _sdk.userId ?? '',
+      isMine: true,
+      sentAt: ctrl?.ts ?? DateTime.now(),
+      headJson: _encodeHead(head),
+      contentJson: jsonEncode(wire),
+    );
+    await _db.updateDialogPreview(
+      topicId: canonical,
+      preview: label,
+      isMine: true,
+      seq: serverSeq,
+      touched: ctrl?.ts ?? DateTime.now(),
+    );
+  }
+
+  @override
+  Future<void> setDialogPrefs(
+    String topicId, {
+    bool? muted,
+    bool? pinned,
+    bool? archived,
+  }) async {
+    if (muted == null && pinned == null && archived == null) return;
+    if (!_sdk.isConnected) {
+      throw StateError('Нет соединения с сервером');
+    }
+
+    final resolved = _client.getChat(topicId).name ?? topicId;
+    final before = await _db.dialogById(resolved);
+
+    await _db.updateDialogPrefs(
+      resolved,
+      muted: muted,
+      pinned: pinned,
+      archived: archived,
+    );
+    try {
+      final ctrl = await _client
+          .getChat(resolved)
+          .setPrefs(muted: muted, pinned: pinned, archived: archived);
+      ensureCtrlSuccess(ctrl.code);
+      _patchMeDialogPrefs(resolved, muted, pinned, archived);
+    } catch (_) {
+      if (before != null) {
+        await _db.updateDialogPrefs(
+          resolved,
+          muted: muted != null ? before.muted : null,
+          pinned: pinned != null ? before.pinned : null,
+          archived: archived != null ? before.archived : null,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  void _patchMeDialogPrefs(
+    String topicId,
+    bool? muted,
+    bool? pinned,
+    bool? archived,
+  ) {
+    try {
+      final me = _me ?? _client.getMe();
+      me.processMetaSub([
+        sdk.Dialog(
+          topic: topicId,
+          private: sdk.DialogPrefs.toPrivatePatch(
+            muted: muted,
+            pinned: pinned,
+            archived: archived,
+          ),
+        ),
+      ]);
+    } catch (_) {}
+  }
+
+  @override
+  Stream<DateTime?> watchPeerLastSeen(String topicId) {
+    return _db.watchDialog(topicId).map((row) => row?.lastSeenAt).distinct();
+  }
+
+  @override
+  Stream<List<ChatMessage>> watchMediaMessages(String topicId) {
+    return _db.watchMediaMessages(topicId).map(_mapMessageRows);
+  }
+
+  @override
+  Future<bool> isTopicMuted(String topicId) async {
+    final row = await _db.dialogById(topicId);
+    return row?.muted ?? false;
+  }
+
+  String _encodeHead(Map<String, dynamic>? head) {
+    if (head == null || head.isEmpty) return '';
+    return jsonEncode(head);
+  }
+
+  Map<String, dynamic>? _decodeHead(String raw) {
+    if (raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    } catch (_) {}
+    return null;
   }
 
   @override
@@ -741,10 +1044,10 @@ class ChatRepositoryImpl implements ChatRepository {
       return false;
     }
 
-    var topic = _client.getChat(topicId);
+    final resolved = await _resolveTopicId(topicId);
+    final topic = _client.getChat(resolved);
     if (!topic.isOpen) {
-      await openChat(topicId);
-      topic = _client.getChat(topicId);
+      await openChat(resolved);
     }
 
     if (topic.noEarlierMsgs) {
@@ -752,12 +1055,13 @@ class ChatRepositoryImpl implements ChatRepository {
     }
 
     await topic.loadHistory(limit, false);
-    await _persistSdkMessages(topicId, topic.messages);
+    await _persistSdkMessages(resolved, topic.messages);
     return !topic.noEarlierMsgs;
   }
 
   Future<void> _persistDialogs(List<sdk.Dialog> contacts) async {
     final userId = _sdk.userId ?? '';
+    final photoIds = <String>{};
     for (final c in contacts) {
       final topicId = c.topic;
       if (topicId == null || topicId.isEmpty) continue;
@@ -769,13 +1073,21 @@ class ChatRepositoryImpl implements ChatRepository {
         final un = public['un']?.toString().trim();
         if (un != null && un.isNotEmpty) username = un;
       }
-      final photoFileId = photoFromPublic(public);
-      final clearPhoto = hasExplicitPhoto(public) && photoFileId == null;
+
+      var photoFileId = photoFromPublic(public);
+      if (photoFileId == null || photoFileId.isEmpty) {
+        try {
+          photoFileId = photoFromPublic(_client.getChat(topicId).public);
+        } catch (_) {}
+      }
+      final clearPhoto =
+          hasExplicitPhoto(public) &&
+          public is Map &&
+          public['photo']?.toString() == '\u2421';
       final existing = await _db.dialogById(topicId);
       final serverSeq = _serverSeqOf(c.seq);
       final priorServerSeq = _serverSeqOf(existing?.lastSeq);
       final mergedSeq = serverSeq > priorServerSeq ? serverSeq : priorServerSeq;
-
       final top = c.lastMessage;
       String? serverPreview = c.lastMessagePreview;
       var serverIsMine = false;
@@ -788,16 +1100,10 @@ class ChatRepositoryImpl implements ChatRepository {
           final text = _messageText(top.content);
           final from = top.from ?? '';
           serverIsMine = from == userId;
+          if (MessageAttachment.fromContent(top.content) != null) {
+            serverPreview = text;
+          }
           serverPreview ??= text.isEmpty ? null : text;
-          await _db.upsertServerMessage(
-            clientId: '$topicId:$topSeq',
-            topicId: topicId,
-            seq: topSeq,
-            text: text,
-            fromUserId: from,
-            isMine: serverIsMine,
-            sentAt: top.ts,
-          );
         }
       }
 
@@ -810,6 +1116,13 @@ class ChatRepositoryImpl implements ChatRepository {
               serverSeq >= priorServerSeq);
 
       final unread = c.unread;
+      final nextPhoto =
+          photoFileId ??
+          (clearPhoto
+              ? null
+              : (existing?.photoFileId.trim().isNotEmpty == true
+                    ? existing!.photoFileId
+                    : null));
       await _db.upsertDialog(
         topicId: topicId,
         title: title,
@@ -821,7 +1134,17 @@ class ChatRepositoryImpl implements ChatRepository {
         lastPreview: useServerPreview ? serverPreview : existing?.lastPreview,
         lastFromMine: useServerPreview ? serverIsMine : existing?.lastFromMine,
         unread: unread,
+        muted: c.private is Map ? c.isMuted : null,
+        pinned: c.private is Map ? c.isPinned : null,
+        archived: c.private is Map ? c.isArchived : null,
+        lastSeenAt: topicId.startsWith('grp') ? null : c.lastSeen,
       );
+      if (nextPhoto != null && nextPhoto.isNotEmpty) {
+        photoIds.add(nextPhoto);
+      }
+    }
+    if (photoIds.isNotEmpty) {
+      unawaited(_avatars.prefetch(photoIds));
     }
   }
 
@@ -838,27 +1161,19 @@ class ChatRepositoryImpl implements ChatRepository {
 
       final text = _messageText(m.content);
       final from = m.from ?? '';
-      final isMine = from == userId;
+      final isMine = from == userId || (from.isEmpty && userId.isNotEmpty);
+      final hasAttachment = MessageAttachment.fromContent(m.content) != null;
 
-      if (isMine) {
-        await _db.reconcileOwnServerMessage(
-          topicId: topicId,
-          serverSeq: m.seq!,
-          text: text,
-          fromUserId: from,
-          sentAt: m.ts,
-        );
-      } else {
-        await _db.upsertServerMessage(
-          clientId: '$topicId:${m.seq}',
-          topicId: topicId,
-          seq: m.seq!,
-          text: text,
-          fromUserId: from,
-          isMine: false,
-          sentAt: m.ts,
-        );
-      }
+      await _db.applyServerMessage(
+        topicId: topicId,
+        serverSeq: m.seq!,
+        text: text,
+        fromUserId: from.isEmpty ? userId : from,
+        isMine: isMine,
+        sentAt: m.ts,
+        headJson: _encodeHead(m.head),
+        contentJson: hasAttachment ? jsonEncode(m.content) : '',
+      );
     }
 
     await _refreshPreview(topicId);
@@ -892,10 +1207,15 @@ class ChatRepositoryImpl implements ChatRepository {
             online:
                 !r.topicId.startsWith('grp') &&
                 (_onlineByTopic[r.topicId] == true),
+            muted: r.muted,
+            pinned: r.pinned,
+            archived: r.archived,
+            lastSeen: r.topicId.startsWith('grp') ? null : r.lastSeenAt,
           ),
         )
         .toList();
     chats.sort((a, b) {
+      if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
       final at = a.touched ?? DateTime.fromMillisecondsSinceEpoch(0);
       final bt = b.touched ?? DateTime.fromMillisecondsSinceEpoch(0);
       return bt.compareTo(at);
@@ -914,6 +1234,8 @@ class ChatRepositoryImpl implements ChatRepository {
             sentAt: m.sentAt,
             clientId: m.clientId,
             status: MessageDeliveryStatusX.fromWire(m.status),
+            head: _decodeHead(m.headJson),
+            attachment: _decodeAttachment(m.contentJson),
           ),
         )
         .toList();
@@ -923,7 +1245,20 @@ class ChatRepositoryImpl implements ChatRepository {
     return titleFromPublic(public, fallback: topicId);
   }
 
+  MessageAttachment? _decodeAttachment(String raw) {
+    if (raw.isEmpty) return null;
+    try {
+      return MessageAttachment.fromContent(jsonDecode(raw));
+    } catch (_) {
+      return null;
+    }
+  }
+
   String _messageText(dynamic content) {
+    final attachment = MessageAttachment.fromContent(content);
+    if (attachment != null) {
+      return attachment.previewLabel;
+    }
     if (content is Map && content['text'] != null) {
       return content['text'].toString();
     }

@@ -11,6 +11,7 @@ import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/domain/entities/search_hit.dart';
 import 'package:voosu/domain/usecases/search/search_contacts.dart';
 import 'package:voosu/presentation/screens/group/group_info_cubit.dart';
+import 'package:voosu/presentation/screens/media/chat_media_screen.dart';
 import 'package:voosu/presentation/widgets/app_scaffold.dart';
 import 'package:voosu/presentation/widgets/avatar_placeholder.dart';
 
@@ -279,6 +280,18 @@ class GroupInfoScreen extends StatelessWidget {
                         ],
                       ),
                     ),
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.perm_media_outlined),
+                      title: const Text('Медиа'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => showChatMediaScreen(
+                        context,
+                        topicId: topicId,
+                        title: title,
+                      ),
+                    ),
+                    const Divider(height: 1),
                     Expanded(
                       child: ListView.separated(
                         itemCount: state.members.length,

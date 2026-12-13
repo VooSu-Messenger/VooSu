@@ -18,75 +18,67 @@ class LoginScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppColors.bgRail, AppColors.bgChat],
-          ),
-        ),
-        child: SafeArea(
-          child: Stack(
-            children: [
-              if (leading != null) Positioned(top: 4, left: 4, child: leading!),
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SizedBox(height: 48),
-                          if (showBrand) ...[
-                            TweenAnimationBuilder<double>(
-                              tween: Tween(begin: 0, end: 1),
-                              duration: const Duration(milliseconds: 420),
-                              curve: Curves.easeOutCubic,
-                              builder: (context, t, brand) => Opacity(
-                                opacity: t,
-                                child: Transform.translate(
-                                  offset: Offset(0, (1 - t) * 16),
-                                  child: brand,
-                                ),
-                              ),
-                              child: Text(
-                                l10n.appTitle,
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.displaySmall
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.8,
-                                      color: AppColors.text,
-                                    ),
-                              ),
-                            ),
-                            const SizedBox(height: 28),
-                          ],
+      backgroundColor: AppColors.bg,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            if (leading != null) Positioned(top: 4, left: 4, child: leading!),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 48),
+                        if (showBrand) ...[
                           TweenAnimationBuilder<double>(
                             tween: Tween(begin: 0, end: 1),
-                            duration: const Duration(milliseconds: 520),
+                            duration: const Duration(milliseconds: 420),
                             curve: Curves.easeOutCubic,
-                            builder: (context, t, form) => Opacity(
+                            builder: (context, t, brand) => Opacity(
                               opacity: t,
                               child: Transform.translate(
-                                offset: Offset(0, (1 - t) * 12),
-                                child: form,
+                                offset: Offset(0, (1 - t) * 16),
+                                child: brand,
                               ),
                             ),
-                            child: child,
+                            child: Text(
+                              l10n.appTitle,
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.displaySmall
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.8,
+                                    color: AppColors.text,
+                                  ),
+                            ),
                           ),
-                          const SizedBox(height: 48),
+                          const SizedBox(height: 28),
                         ],
-                      ),
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: 1),
+                          duration: const Duration(milliseconds: 520),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, t, form) => Opacity(
+                            opacity: t,
+                            child: Transform.translate(
+                              offset: Offset(0, (1 - t) * 12),
+                              child: form,
+                            ),
+                          ),
+                          child: child,
+                        ),
+                        const SizedBox(height: 48),
+                      ],
                     ),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

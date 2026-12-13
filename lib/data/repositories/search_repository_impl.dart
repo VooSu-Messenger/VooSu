@@ -93,13 +93,18 @@ class SearchRepositoryImpl implements SearchRepository {
   Future<List<MessageSearchHit>> searchMessages(
     String query, {
     int limit = 20,
+    String? topicId,
   }) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) {
       return const [];
     }
 
-    final local = await _db.searchMessages(trimmed, limit: limit);
+    final local = await _db.searchMessages(
+      trimmed,
+      limit: limit,
+      topicId: topicId,
+    );
     final dialogs = await _db.allDialogs();
     final titles = {for (final d in dialogs) d.topicId: d.title};
     final localHits = local
@@ -148,9 +153,10 @@ class SearchRepositoryImpl implements SearchRepository {
       };
       for (final raw in rawHits) {
         if (raw is! Map) continue;
-        final topicId = raw['topic']?.toString() ?? '';
+        final hitTopicId = raw['topic']?.toString() ?? '';
         final seq = raw['seq'];
-        if (topicId.isEmpty || seq is! int) continue;
+        if (hitTopicId.isEmpty || seq is! int) continue;
+        if (topicId != null && hitTopicId != topicId) continue;
         final content = raw['content'];
         var text = '';
         if (content is Map && content['text'] != null) {
@@ -164,11 +170,11 @@ class SearchRepositoryImpl implements SearchRepository {
         if (ts != null) {
           sentAt = DateTime.tryParse(ts);
         }
-        byKey['$topicId:$seq'] = MessageSearchHit(
-          topicId: topicId,
+        byKey['$hitTopicId:$seq'] = MessageSearchHit(
+          topicId: hitTopicId,
           seq: seq,
           text: text,
-          chatTitle: titles[topicId],
+          chatTitle: titles[hitTopicId],
           sentAt: sentAt,
         );
       }

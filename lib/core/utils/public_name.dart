@@ -6,11 +6,16 @@ String titleFromPublic(dynamic public, {String fallback = ''}) {
   final fn = public['fn']?.toString().trim() ?? '';
   final ln = public['ln']?.toString().trim() ?? '';
   final parts = <String>[if (fn.isNotEmpty) fn, if (ln.isNotEmpty) ln];
-  if (parts.isEmpty) {
-    return fallback;
+  if (parts.isNotEmpty) {
+    return parts.join(' ');
   }
 
-  return parts.join(' ');
+  final un = public['un']?.toString().trim() ?? '';
+  if (un.isNotEmpty) {
+    return un;
+  }
+
+  return fallback;
 }
 
 const _delChar = '\u2421';

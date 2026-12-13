@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/core/theme/app_theme.dart';
+import 'package:voosu/data/local/own_profile_store.dart';
 import 'package:voosu/data/push/push_notification_service.dart';
 import 'package:voosu/presentation/screens/login/auth_cubit.dart';
 import 'package:voosu/presentation/screens/login/login_widgets.dart';
@@ -51,6 +52,7 @@ class _LoginEmailScreenState extends State<LoginEmailScreen> {
         listener: (context, state) {
           if (state.userId != null) {
             unawaited(getIt<PushNotificationService>().start());
+            unawaited(getIt<OwnProfileStore>().refresh());
             context.go('/home');
             return;
           }

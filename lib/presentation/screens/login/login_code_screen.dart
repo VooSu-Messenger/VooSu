@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/core/theme/app_theme.dart';
+import 'package:voosu/data/local/own_profile_store.dart';
 import 'package:voosu/data/push/push_notification_service.dart';
 import 'package:voosu/presentation/screens/login/auth_cubit.dart';
 import 'package:voosu/presentation/screens/login/login_widgets.dart';
@@ -56,6 +57,7 @@ class _LoginCodeScreenState extends State<LoginCodeScreen> {
         listener: (context, state) {
           if (state.userId != null) {
             unawaited(getIt<PushNotificationService>().start());
+            unawaited(getIt<OwnProfileStore>().refresh());
             context.go('/home');
           }
         },
@@ -104,22 +106,8 @@ class _LoginCodeScreenState extends State<LoginCodeScreen> {
                   ),
                   onSubmitted: (_) => _submit(context),
                 ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: state.busy || state.resendCooldown > 0
-                        ? null
-                        : () => context.read<AuthCubit>().resendCode(),
-                    child: Text(
-                      state.resendCooldown > 0
-                          ? l10n.resendIn(state.resendCooldown)
-                          : l10n.resendAgain,
-                    ),
-                  ),
-                ),
                 if (state.error != null) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 14),
                   Text(
                     state.error!,
                     textAlign: TextAlign.center,
@@ -142,6 +130,19 @@ class _LoginCodeScreenState extends State<LoginCodeScreen> {
                             ),
                           )
                         : Text(l10n.signIn),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Center(
+                  child: TextButton(
+                    onPressed: state.busy || state.resendCooldown > 0
+                        ? null
+                        : () => context.read<AuthCubit>().resendCode(),
+                    child: Text(
+                      state.resendCooldown > 0
+                          ? l10n.resendIn(state.resendCooldown)
+                          : l10n.resendAgain,
+                    ),
                   ),
                 ),
               ],

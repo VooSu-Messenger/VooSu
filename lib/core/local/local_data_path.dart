@@ -37,3 +37,13 @@ Future<Directory> localAvatarDirectory() async {
 
   return dir;
 }
+
+Future<Directory> localMediaDirectory() async {
+  final root = await localDataRoot();
+  final dir = Directory(p.join(root.path, 'media'));
+  if (!await dir.exists()) {
+    await dir.create(recursive: true);
+  }
+
+  return dir;
+}

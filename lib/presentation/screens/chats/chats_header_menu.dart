@@ -1,72 +1,19 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/core/theme/app_theme.dart';
-import 'package:voosu/data/local/avatar_cache.dart';
-import 'package:voosu/domain/usecases/profile/get_profile.dart';
 import 'package:voosu/presentation/screens/chats/chats_cubit.dart';
-import 'package:voosu/presentation/widgets/avatar_placeholder.dart';
+import 'package:voosu/presentation/widgets/own_avatar.dart';
 
-class ChatsHeaderMenu extends StatefulWidget {
+class ChatsHeaderMenu extends StatelessWidget {
   const ChatsHeaderMenu({super.key, this.path = '', this.pushRoutes = false});
 
   final String path;
   final bool pushRoutes;
 
-  @override
-  State<ChatsHeaderMenu> createState() => _ChatsHeaderMenuState();
-}
-
-class _ChatsHeaderMenuState extends State<ChatsHeaderMenu> {
-  String _avatarTitle = '';
-  String? _photoFileId;
-  bool _loadingProfile = true;
-  StreamSubscription<String?>? _photoSub;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadProfile();
-    _photoSub = getIt<AvatarCache>().ownPhotoChanges.listen((id) {
-      if (mounted) {
-        setState(() => _photoFileId = id);
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _photoSub?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _loadProfile() async {
-    try {
-      final user = await getIt<GetProfile>()();
-      final name = '${user.name ?? ''} ${user.surname ?? ''}'.trim();
-      final title = name.isNotEmpty
-          ? name
-          : (user.username?.trim().isNotEmpty == true
-                ? user.username!.trim()
-                : '');
-      if (!mounted) return;
-      setState(() {
-        _avatarTitle = title;
-        _photoFileId = user.photoFileId;
-        _loadingProfile = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _loadingProfile = false);
-    }
-  }
-
   void _open(BuildContext context, String location) {
-    if (widget.pushRoutes) {
+    if (pushRoutes) {
       context.push(location);
     } else {
       context.go(location);
@@ -155,22 +102,15 @@ class _ChatsHeaderMenuState extends State<ChatsHeaderMenu> {
               leading: Icon(
                 Icons.settings_outlined,
                 size: 22,
-                color: widget.path.startsWith('/settings')
-                    ? AppColors.accent
-                    : null,
+                color: path.startsWith('/settings') ? AppColors.accent : null,
               ),
               title: Text(l10n.settings),
             ),
           ),
         ],
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: AvatarPlaceholder(
-            title: _avatarTitle.isEmpty ? l10n.appTitle : _avatarTitle,
-            size: 32,
-            loading: _loadingProfile,
-            photoFileId: _photoFileId,
-          ),
+        child: const Padding(
+          padding: EdgeInsets.all(4),
+          child: OwnAvatar(size: 32),
         ),
       ),
     );

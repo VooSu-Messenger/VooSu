@@ -13,12 +13,21 @@ class AvatarCache {
 
   final Map<String, Uint8List> _memory = {};
   final Map<String, Future<Uint8List?>> _inFlight = {};
-  final StreamController<String?> _ownPhoto = StreamController.broadcast();
+
+  final Set<String> _pending = {};
+  final _updates = StreamController<String>.broadcast();
   Directory? _dir;
 
-  Stream<String?> get ownPhotoChanges => _ownPhoto.stream;
+  Stream<String> get updates => _updates.stream;
 
-  void notifyOwnPhotoChanged(String? fileId) => _ownPhoto.add(fileId);
+  Uint8List? peek(String fileId) {
+    final id = fileId.trim();
+    if (id.isEmpty) {
+      return null;
+    }
+
+    return _memory[id];
+  }
 
   Future<Uint8List?> get(String fileId) {
     final id = fileId.trim();
@@ -34,28 +43,77 @@ class AvatarCache {
     return _inFlight[id] ??= _load(id).whenComplete(() => _inFlight.remove(id));
   }
 
+  Future<void> prefetch(Iterable<String> fileIds, {int concurrency = 4}) async {
+    final queue = <String>{
+      for (final raw in fileIds)
+        if (raw.trim().isNotEmpty && !_memory.containsKey(raw.trim()))
+          raw.trim(),
+    }.toList();
+    if (queue.isEmpty) return;
+
+    var next = 0;
+    Future<void> worker() async {
+      while (next < queue.length) {
+        final id = queue[next++];
+        try {
+          await get(id);
+        } catch (_) {
+          _pending.add(id);
+        }
+      }
+    }
+
+    final workers = concurrency.clamp(1, queue.length);
+    await Future.wait([for (var i = 0; i < workers; i++) worker()]);
+  }
+
+  Future<void> retryPending() {
+    if (_pending.isEmpty) return Future.value();
+    return prefetch(_pending.toList());
+  }
+
   Future<Uint8List?> _load(String id) async {
+    final bytes = await _loadOnce(id);
+    if (bytes == null) {
+      _pending.add(id);
+    } else {
+      _pending.remove(id);
+    }
+
+    return bytes;
+  }
+
+  Future<Uint8List?> _loadOnce(String id) async {
     final onDisk = await _readDisk(id);
     if (onDisk != null && onDisk.isNotEmpty) {
       _memory[id] = onDisk;
+      _notify(id);
       return onDisk;
     }
 
-    if (!_gateway.isConnected) {
-      return null;
-    }
-
-    try {
-      final bytes = await _gateway.client.downloadFile(id);
-      if (bytes.isEmpty) {
+    for (var attempt = 0; attempt < 4; attempt++) {
+      if (!_gateway.isConnected) {
         return null;
       }
 
-      await put(id, bytes);
-      return bytes;
-    } catch (_) {
-      return null;
+      if (attempt > 0) {
+        await Future<void>.delayed(
+          Duration(milliseconds: 300 << (attempt - 1)),
+        );
+        if (!_gateway.isConnected) {
+          return null;
+        }
+      }
+      try {
+        final bytes = await _gateway.client.downloadFile(id);
+        if (bytes.isEmpty) {
+          continue;
+        }
+        await put(id, bytes);
+        return bytes;
+      } catch (_) {}
     }
+    return null;
   }
 
   Future<void> put(String fileId, Uint8List bytes) async {
@@ -65,6 +123,7 @@ class AvatarCache {
     }
 
     _memory[id] = bytes;
+    _notify(id);
     final file = await _file(id);
     if (file == null) {
       return;
@@ -84,6 +143,7 @@ class AvatarCache {
     }
 
     _memory.remove(id);
+    _pending.remove(id);
     final file = await _file(id);
     if (file == null) {
       return;
@@ -107,7 +167,7 @@ class AvatarCache {
   Future<void> clearAll() async {
     _memory.clear();
     _inFlight.clear();
-    _ownPhoto.add(null);
+    _pending.clear();
     if (kIsWeb) {
       return;
     }
@@ -119,6 +179,12 @@ class AvatarCache {
       }
       _dir = null;
     } catch (_) {}
+  }
+
+  void _notify(String id) {
+    if (!_updates.isClosed) {
+      _updates.add(id);
+    }
   }
 
   Future<Uint8List?> _readDisk(String id) async {

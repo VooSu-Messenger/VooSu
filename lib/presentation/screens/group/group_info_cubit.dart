@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:voosu/data/local/avatar_cache.dart';
 import 'package:voosu/domain/entities/group_member.dart';
+import 'package:voosu/domain/repositories/auth_repository.dart';
 import 'package:voosu/domain/usecases/chat/clear_group_photo.dart';
 import 'package:voosu/domain/usecases/chat/delete_group.dart';
 import 'package:voosu/domain/usecases/chat/get_group_photo.dart';
@@ -67,7 +68,8 @@ class GroupInfoCubit extends Cubit<GroupInfoState> {
     this._kick,
     this._leave,
     this._deleteGroup,
-    this._avatars, {
+    this._avatars,
+    this._auth, {
     String? initialPhotoFileId,
   }) : super(GroupInfoState(photoFileId: initialPhotoFileId));
 
@@ -82,9 +84,25 @@ class GroupInfoCubit extends Cubit<GroupInfoState> {
   final LeaveChat _leave;
   final DeleteGroup _deleteGroup;
   final AvatarCache _avatars;
+  final AuthRepository _auth;
   final _picker = ImagePicker();
 
+  static const _offlinePhotoMessage =
+      'Нет подключения к сети. Изменить фото группы можно только онлайн';
+
   String? get myUserId => _myUserId;
+
+  String _photoErrorMessage(Object e) {
+    if (!_auth.isConnected) return _offlinePhotoMessage;
+    if (e is StateError) {
+      final msg = e.message.toString();
+      if (msg == 'offline') return _offlinePhotoMessage;
+
+      if (RegExp(r'[А-Яа-яЁё]').hasMatch(msg)) return msg;
+    }
+
+    return 'Не удалось обновить фото группы. Попробуйте ещё раз';
+  }
 
   GroupMember? get me {
     final id = _myUserId;
@@ -158,8 +176,13 @@ class GroupInfoCubit extends Cubit<GroupInfoState> {
       if (file == null) return;
       bytes = await file.readAsBytes();
       name = file.name;
-    } catch (e) {
-      emit(state.copyWith(error: e.toString()));
+    } catch (_) {
+      emit(state.copyWith(error: 'Не удалось выбрать изображение'));
+      return;
+    }
+
+    if (!_auth.isConnected) {
+      emit(state.copyWith(error: _offlinePhotoMessage));
       return;
     }
 
@@ -192,12 +215,16 @@ class GroupInfoCubit extends Cubit<GroupInfoState> {
         ),
       );
     } catch (e) {
-      emit(state.copyWith(uploadingPhoto: false, error: e.toString()));
+      emit(state.copyWith(uploadingPhoto: false, error: _photoErrorMessage(e)));
     }
   }
 
   Future<void> removePhoto() async {
     if (state.busy || state.uploadingPhoto || !canManagePhoto) return;
+    if (!_auth.isConnected) {
+      emit(state.copyWith(error: _offlinePhotoMessage));
+      return;
+    }
     final oldId = state.photoFileId;
     emit(state.copyWith(uploadingPhoto: true, clearError: true));
     try {
@@ -205,7 +232,7 @@ class GroupInfoCubit extends Cubit<GroupInfoState> {
       if (oldId != null) await _avatars.remove(oldId);
       emit(state.copyWith(uploadingPhoto: false, clearPhotoFileId: true));
     } catch (e) {
-      emit(state.copyWith(uploadingPhoto: false, error: e.toString()));
+      emit(state.copyWith(uploadingPhoto: false, error: _photoErrorMessage(e)));
     }
   }
 

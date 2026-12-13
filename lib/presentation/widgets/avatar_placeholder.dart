@@ -37,16 +37,28 @@ class _AvatarPlaceholderState extends State<AvatarPlaceholder> {
   Uint8List? _bytes;
   int _requestId = 0;
   StreamSubscription<ConnectionStatus>? _connSub;
+  StreamSubscription<String>? _cacheSub;
 
   @override
   void initState() {
     super.initState();
-    _loadPhoto();
+    _syncPhoto();
     _connSub = getIt<AuthRepository>().connectionStatus.listen((status) {
+      if (!mounted) return;
       if (status == ConnectionStatus.connected &&
           _bytes == null &&
+          widget.image == null &&
           (widget.photoFileId?.trim().isNotEmpty ?? false)) {
         _loadPhoto();
+      }
+    });
+    _cacheSub = getIt<AvatarCache>().updates.listen((id) {
+      if (!mounted || widget.image != null || _bytes != null) return;
+      if (id == widget.photoFileId?.trim()) {
+        final peeked = getIt<AvatarCache>().peek(id);
+        if (peeked != null && peeked.isNotEmpty) {
+          setState(() => _bytes = peeked);
+        }
       }
     });
   }
@@ -54,38 +66,62 @@ class _AvatarPlaceholderState extends State<AvatarPlaceholder> {
   @override
   void dispose() {
     _connSub?.cancel();
+    _cacheSub?.cancel();
     super.dispose();
   }
 
   @override
   void didUpdateWidget(AvatarPlaceholder oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.photoFileId != widget.photoFileId) {
+    if (widget.image != null) {
+      _bytes = null;
+      return;
+    }
+    if (oldWidget.photoFileId != widget.photoFileId ||
+        (oldWidget.image != null && widget.image == null)) {
       _bytes = null;
       _loadPhoto();
     }
   }
 
+  void _syncPhoto() {
+    if (widget.image != null) return;
+    _loadPhoto();
+  }
+
   Future<void> _loadPhoto() async {
     final id = widget.photoFileId?.trim();
     final request = ++_requestId;
-    if (id == null || id.isEmpty) {
+    if (id == null || id.isEmpty) return;
+
+    final peeked = getIt<AvatarCache>().peek(id);
+    if (peeked != null && peeked.isNotEmpty) {
+      if (!mounted || request != _requestId) return;
+      setState(() => _bytes = peeked);
       return;
     }
 
-    final bytes = await getIt<AvatarCache>().get(id);
-    if (!mounted || request != _requestId || bytes == null) {
-      return;
-    }
+    for (var attempt = 0; attempt < 5; attempt++) {
+      if (!mounted || request != _requestId) return;
+      if (attempt > 0) {
+        await Future<void>.delayed(Duration(milliseconds: 250 * attempt));
+        if (!mounted || request != _requestId) return;
+      }
 
-    setState(() => _bytes = bytes);
+      final bytes = await getIt<AvatarCache>().get(id);
+      if (!mounted || request != _requestId) return;
+      if (bytes != null && bytes.isNotEmpty) {
+        setState(() => _bytes = bytes);
+        return;
+      }
+      if (!getIt<AuthRepository>().isConnected) {
+        return;
+      }
+    }
   }
 
   ImageProvider? get _provider {
-    if (widget.image != null) {
-      return widget.image;
-    }
-
+    if (widget.image != null) return widget.image;
     final bytes = _bytes;
     return bytes == null ? null : MemoryImage(bytes);
   }
@@ -100,9 +136,7 @@ class _AvatarPlaceholderState extends State<AvatarPlaceholder> {
       final s = parts.first;
       return s.substring(0, s.length >= 2 ? 2 : 1).toUpperCase();
     }
-    final a = parts.first[0];
-    final b = parts.last[0];
-    return ('$a$b').toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
   @override

@@ -184,6 +184,14 @@ class VooSuSdkGateway {
     return _client.checkAuthenticationCode(email, code);
   }
 
+  Future<sdk.CtrlMessage> changeEmailRequest(String newEmail) {
+    return _client.changeEmailRequest(newEmail);
+  }
+
+  Future<sdk.CtrlMessage> changeEmailConfirm(String newEmail, String code) {
+    return _client.changeEmailConfirm(newEmail, code);
+  }
+
   Future<sdk.CtrlMessage> checkAuthenticationToken(String token) {
     return _client.checkAuthenticationToken(token);
   }

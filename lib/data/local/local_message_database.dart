@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:voosu/core/local/local_data_path.dart';
@@ -18,6 +16,10 @@ class DialogRows extends Table {
   TextColumn get lastPreview => text().withDefault(const Constant(''))();
   BoolColumn get lastFromMine => boolean().withDefault(const Constant(false))();
   IntColumn get unread => integer().withDefault(const Constant(0))();
+  BoolColumn get muted => boolean().withDefault(const Constant(false))();
+  BoolColumn get pinned => boolean().withDefault(const Constant(false))();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get lastSeenAt => dateTime().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {topicId};
@@ -32,6 +34,8 @@ class MessageRows extends Table {
   BoolColumn get isMine => boolean()();
   DateTimeColumn get sentAt => dateTime().nullable()();
   TextColumn get status => text()();
+  TextColumn get headJson => text().withDefault(const Constant(''))();
+  TextColumn get contentJson => text().withDefault(const Constant(''))();
 
   @override
   Set<Column<Object>> get primaryKey => {clientId};
@@ -48,6 +52,7 @@ class OutboxRows extends Table {
   TextColumn get payloadJson => text()();
   DateTimeColumn get createdAt => dateTime()();
   IntColumn get attempts => integer().withDefault(const Constant(0))();
+  TextColumn get headJson => text().withDefault(const Constant(''))();
 
   @override
   Set<Column<Object>> get primaryKey => {clientId};
@@ -70,7 +75,7 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
   }
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -84,8 +89,47 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
       if (from < 3) {
         await m.addColumn(dialogRows, dialogRows.photoFileId);
       }
+      if (from < 4) {
+        await _collapseDuplicateMessages();
+      }
+      if (from < 5) {
+        await m.addColumn(dialogRows, dialogRows.muted);
+        await m.addColumn(dialogRows, dialogRows.pinned);
+        await m.addColumn(dialogRows, dialogRows.archived);
+        await m.addColumn(dialogRows, dialogRows.lastSeenAt);
+        await m.addColumn(messageRows, messageRows.headJson);
+        await m.addColumn(messageRows, messageRows.contentJson);
+        await m.addColumn(outboxRows, outboxRows.headJson);
+      }
     },
   );
+
+  Future<void> _collapseDuplicateMessages() async {
+    final rows = await select(messageRows).get();
+    final byKey = <String, List<MessageRow>>{};
+    for (final r in rows) {
+      byKey.putIfAbsent('${r.topicId}\u0000${r.seq}', () => []).add(r);
+    }
+    for (final group in byKey.values) {
+      if (group.length < 2) continue;
+      group.sort((a, b) {
+        final aSynth = a.clientId.contains(':');
+        final bSynth = b.clientId.contains(':');
+        if (aSynth != bSynth) return aSynth ? 1 : -1;
+        final aSent = a.status == 'sent' ? 0 : 1;
+        final bSent = b.status == 'sent' ? 0 : 1;
+        return aSent.compareTo(bSent);
+      });
+      for (final drop in group.skip(1)) {
+        await (delete(
+          messageRows,
+        )..where((m) => m.clientId.equals(drop.clientId))).go();
+        await (delete(
+          outboxRows,
+        )..where((o) => o.clientId.equals(drop.clientId))).go();
+      }
+    }
+  }
 
   Future<void> clearAll() async {
     await transaction(() async {
@@ -162,49 +206,71 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
     return query.get();
   }
 
-  Future<void> reconcileOwnServerMessage({
+  Future<void> applyServerMessage({
     required String topicId,
     required int serverSeq,
     required String text,
     required String fromUserId,
+    required bool isMine,
     DateTime? sentAt,
+    String headJson = '',
+    String contentJson = '',
   }) async {
-    final pending = await pendingOutbox(topicId: topicId);
-    OutboxRow? match;
-    for (final item in pending) {
-      if (_textFromOutboxPayload(item.payloadJson) == text) {
-        match = item;
-        break;
-      }
-    }
-    if (match != null) {
-      await promoteQueuedToSent(
-        clientId: match.clientId,
-        topicId: topicId,
-        serverSeq: serverSeq,
-        sentAt: sentAt,
-      );
+    if (serverSeq <= 0 || serverSeq >= kLocalSeqId) {
       return;
     }
+
+    final bySeq =
+        await (select(messageRows)..where(
+              (m) => m.topicId.equals(topicId) & m.seq.equals(serverSeq),
+            ))
+            .getSingleOrNull();
+    if (bySeq != null) {
+      if (bySeq.status != 'sent' ||
+          bySeq.body != text ||
+          bySeq.headJson != headJson ||
+          bySeq.contentJson != contentJson) {
+        await (update(
+          messageRows,
+        )..where((m) => m.clientId.equals(bySeq.clientId))).write(
+          MessageRowsCompanion(
+            body: Value(text),
+            fromUserId: Value(fromUserId),
+            isMine: Value(isMine),
+            sentAt: Value(sentAt),
+            status: const Value('sent'),
+            headJson: Value(headJson),
+            contentJson: Value(contentJson),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (isMine) {
+      final pending = await pendingOutbox(topicId: topicId);
+      if (pending.isNotEmpty) {
+        await promoteQueuedToSent(
+          clientId: pending.first.clientId,
+          topicId: topicId,
+          serverSeq: serverSeq,
+          sentAt: sentAt,
+        );
+        return;
+      }
+    }
+
     await upsertServerMessage(
       clientId: '$topicId:$serverSeq',
       topicId: topicId,
       seq: serverSeq,
       text: text,
       fromUserId: fromUserId,
-      isMine: true,
+      isMine: isMine,
       sentAt: sentAt,
+      headJson: headJson,
+      contentJson: contentJson,
     );
-  }
-
-  static String _textFromOutboxPayload(String payloadJson) {
-    try {
-      final decoded = jsonDecode(payloadJson);
-      if (decoded is Map && decoded['text'] != null) {
-        return decoded['text'].toString();
-      }
-    } catch (_) {}
-    return '';
   }
 
   Future<void> upsertDialog({
@@ -218,6 +284,10 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
     String? lastPreview,
     bool? lastFromMine,
     int? unread,
+    bool? muted,
+    bool? pinned,
+    bool? archived,
+    DateTime? lastSeenAt,
   }) async {
     await into(dialogRows).insert(
       DialogRowsCompanion.insert(
@@ -230,6 +300,10 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
         lastPreview: Value(lastPreview ?? ''),
         lastFromMine: Value(lastFromMine ?? false),
         unread: Value(unread ?? 0),
+        muted: Value(muted ?? false),
+        pinned: Value(pinned ?? false),
+        archived: Value(archived ?? false),
+        lastSeenAt: Value(lastSeenAt),
       ),
       onConflict: DoUpdate(
         (_) => DialogRowsCompanion(
@@ -249,18 +323,79 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
               ? Value(lastFromMine)
               : const Value.absent(),
           unread: unread != null ? Value(unread) : const Value.absent(),
+          muted: muted != null ? Value(muted) : const Value.absent(),
+          pinned: pinned != null ? Value(pinned) : const Value.absent(),
+          archived: archived != null ? Value(archived) : const Value.absent(),
+          lastSeenAt: lastSeenAt != null
+              ? Value(lastSeenAt)
+              : const Value.absent(),
         ),
       ),
     );
   }
 
-  Future<List<MessageRow>> searchMessages(String query, {int limit = 40}) {
+  Future<void> updateDialogPrefs(
+    String topicId, {
+    bool? muted,
+    bool? pinned,
+    bool? archived,
+  }) {
+    return (update(dialogRows)..where((d) => d.topicId.equals(topicId))).write(
+      DialogRowsCompanion(
+        muted: muted != null ? Value(muted) : const Value.absent(),
+        pinned: pinned != null ? Value(pinned) : const Value.absent(),
+        archived: archived != null ? Value(archived) : const Value.absent(),
+      ),
+    );
+  }
+
+  Future<void> updateDialogLastSeen(String topicId, DateTime at) {
+    return (update(dialogRows)..where((d) => d.topicId.equals(topicId))).write(
+      DialogRowsCompanion(lastSeenAt: Value(at)),
+    );
+  }
+
+  Stream<DialogRow?> watchDialog(String topicId) {
+    return (select(
+      dialogRows,
+    )..where((d) => d.topicId.equals(topicId))).watchSingleOrNull();
+  }
+
+  Future<List<MessageRow>> mediaMessages(String topicId) {
+    return (select(messageRows)
+          ..where(
+            (m) => m.topicId.equals(topicId) & m.contentJson.equals('').not(),
+          )
+          ..orderBy([(m) => OrderingTerm.desc(m.seq)]))
+        .get();
+  }
+
+  Stream<List<MessageRow>> watchMediaMessages(String topicId) {
+    return (select(messageRows)
+          ..where(
+            (m) => m.topicId.equals(topicId) & m.contentJson.equals('').not(),
+          )
+          ..orderBy([(m) => OrderingTerm.desc(m.seq)]))
+        .watch();
+  }
+
+  Future<List<MessageRow>> searchMessages(
+    String query, {
+    int limit = 40,
+    String? topicId,
+  }) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) {
       return Future.value(const []);
     }
     return (select(messageRows)
-          ..where((m) => m.body.lower().like('%$q%'))
+          ..where(
+            (m) =>
+                m.body.lower().like('%$q%') &
+                (topicId == null
+                    ? const Constant(true)
+                    : m.topicId.equals(topicId)),
+          )
           ..orderBy([(m) => OrderingTerm.desc(m.sentAt)])
           ..limit(limit))
         .get();
@@ -274,6 +409,8 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
     required String fromUserId,
     required bool isMine,
     DateTime? sentAt,
+    String headJson = '',
+    String contentJson = '',
   }) async {
     final bySeq =
         await (select(messageRows)
@@ -289,6 +426,8 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
           isMine: Value(isMine),
           sentAt: Value(sentAt),
           status: const Value('sent'),
+          headJson: Value(headJson),
+          contentJson: Value(contentJson),
         ),
       );
       return;
@@ -304,6 +443,8 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
         isMine: isMine,
         sentAt: Value(sentAt),
         status: 'sent',
+        headJson: Value(headJson),
+        contentJson: Value(contentJson),
       ),
     );
   }
@@ -316,6 +457,7 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
     required String fromUserId,
     required DateTime sentAt,
     required String payloadJson,
+    String headJson = '',
   }) async {
     await transaction(() async {
       await into(messageRows).insert(
@@ -328,6 +470,7 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
           isMine: true,
           sentAt: Value(sentAt),
           status: 'queued',
+          headJson: Value(headJson),
         ),
       );
       await into(outboxRows).insert(
@@ -336,6 +479,7 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
           topicId: topicId,
           payloadJson: payloadJson,
           createdAt: sentAt,
+          headJson: Value(headJson),
         ),
       );
     });
@@ -353,6 +497,22 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
     DateTime? sentAt,
   }) async {
     await transaction(() async {
+      final existing = await (select(
+        messageRows,
+      )..where((m) => m.clientId.equals(clientId))).getSingleOrNull();
+      if (existing == null) {
+        await (delete(
+          outboxRows,
+        )..where((o) => o.clientId.equals(clientId))).go();
+        return;
+      }
+      if (existing.seq == serverSeq && existing.status == 'sent') {
+        await (delete(
+          outboxRows,
+        )..where((o) => o.clientId.equals(clientId))).go();
+        return;
+      }
+
       await (delete(messageRows)..where(
             (m) =>
                 m.topicId.equals(topicId) &
@@ -364,6 +524,7 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
         messageRows,
       )..where((m) => m.clientId.equals(clientId))).write(
         MessageRowsCompanion(
+          topicId: Value(topicId),
           seq: Value(serverSeq),
           status: const Value('sent'),
           sentAt: sentAt != null ? Value(sentAt) : const Value.absent(),
@@ -469,6 +630,10 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
             lastPreview: fromDialog.lastPreview,
             lastFromMine: fromDialog.lastFromMine,
             unread: fromDialog.unread,
+            muted: fromDialog.muted,
+            pinned: fromDialog.pinned,
+            archived: fromDialog.archived,
+            lastSeenAt: fromDialog.lastSeenAt,
           );
         } else {
           final fromTouched = fromDialog.touched;

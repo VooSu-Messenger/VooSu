@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:voosu/core/errors/ctrl_guard.dart';
 import 'package:voosu/core/errors/ctrl_messages.dart';
+import 'package:voosu/core/utils/public_name.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
 import 'package:voosu/domain/entities/user.dart';
 import 'package:voosu/domain/repositories/profile_repository.dart';
@@ -20,9 +21,20 @@ class ProfileRepositoryImpl implements ProfileRepository {
     }
 
     final me = _client.getMe();
-    if (!me.isOpen) {
-      final ctrl = await me.open(me.startMetaQuery().build(), null);
+    if (me.isOpen) {
+      return me;
+    }
+
+    try {
+      final ctrl = await me.open(
+        me.startMetaQuery().withDesc(null).withLaterSub(null).build(),
+        null,
+      );
       ensureCtrlSuccess(ctrl.code);
+    } catch (_) {
+      if (!me.isOpen) {
+        rethrow;
+      }
     }
     return me;
   }
@@ -30,6 +42,13 @@ class ProfileRepositoryImpl implements ProfileRepository {
   @override
   Future<User> getProfile() async {
     final me = await _ensureMe();
+    try {
+      await me.getMeta(me.startMetaQuery().withDesc(null).build());
+    } catch (_) {
+      if (me.public is! Map) {
+        rethrow;
+      }
+    }
     return _userFromMe(me);
   }
 
@@ -52,7 +71,6 @@ class ProfileRepositoryImpl implements ProfileRepository {
       sdk.SetParams(desc: sdk.ChatInfo(public: {'fn': fn, 'ln': ln})),
     );
     ensureCtrlSuccess(ctrl.code);
-
     return _userFromMe(me);
   }
 
@@ -62,7 +80,6 @@ class ProfileRepositoryImpl implements ProfileRepository {
     if (un.isEmpty) {
       throw StateError('Введите имя пользователя');
     }
-
     if (!_isValidUsername(un)) {
       throw StateError('Имя пользователя: 3-32 символа, латиница, цифры и _');
     }
@@ -71,7 +88,6 @@ class ProfileRepositoryImpl implements ProfileRepository {
     final ctrl = await me.setMeta(
       sdk.SetParams(desc: sdk.ChatInfo(public: {'un': un})),
     );
-
     if (!CtrlMessages.isSuccess(ctrl.code)) {
       throw StateError(
         ctrl.code == 400
@@ -79,7 +95,6 @@ class ProfileRepositoryImpl implements ProfileRepository {
             : CtrlMessages.messageFor(ctrl.code),
       );
     }
-
     return _userFromMe(me);
   }
 
@@ -102,7 +117,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
     final user = _userFromMe(me);
     return user.photoFileId == uploaded.fileId
         ? user
-        : _copyWithPhoto(user, uploaded.fileId);
+        : user.copyWith(photoFileId: uploaded.fileId);
   }
 
   @override
@@ -110,18 +125,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
     final me = await _ensureMe();
     final ctrl = await _client.setPhoto(null) as sdk.CtrlMessage;
     ensureCtrlSuccess(ctrl.code);
-
-    return _copyWithPhoto(_userFromMe(me), null);
-  }
-
-  User _copyWithPhoto(User user, String? fileId) {
-    return User(
-      id: user.id,
-      name: user.name,
-      surname: user.surname,
-      username: user.username,
-      photoFileId: fileId,
-    );
+    return _userFromMe(me).copyWith(clearPhotoFileId: true);
   }
 
   User _userFromMe(sdk.Me me) {
@@ -131,7 +135,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
       name: _field(public, 'fn'),
       surname: _field(public, 'ln'),
       username: _field(public, 'un'),
-      photoFileId: _field(public, 'photo'),
+      photoFileId: photoFromPublic(public),
     );
   }
 
@@ -140,7 +144,6 @@ class ProfileRepositoryImpl implements ProfileRepository {
       final value = public[key].toString().trim();
       return value.isEmpty ? null : value;
     }
-
     return null;
   }
 
@@ -148,7 +151,6 @@ class ProfileRepositoryImpl implements ProfileRepository {
     if (value.length < 3 || value.length > 32) {
       return false;
     }
-
     return RegExp(r'^[a-z0-9_]+$').hasMatch(value);
   }
 }

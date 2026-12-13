@@ -24,4 +24,21 @@ class User {
     }
     return id;
   }
+
+  User copyWith({
+    String? id,
+    String? name,
+    String? surname,
+    String? username,
+    String? photoFileId,
+    bool clearPhotoFileId = false,
+  }) {
+    return User(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      surname: surname ?? this.surname,
+      username: username ?? this.username,
+      photoFileId: clearPhotoFileId ? null : (photoFileId ?? this.photoFileId),
+    );
+  }
 }

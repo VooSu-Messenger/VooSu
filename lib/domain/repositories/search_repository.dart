@@ -7,7 +7,11 @@ abstract class SearchRepository {
     int offset = 0,
   });
 
-  Future<List<MessageSearchHit>> searchMessages(String query, {int limit = 20});
+  Future<List<MessageSearchHit>> searchMessages(
+    String query, {
+    int limit = 20,
+    String? topicId,
+  });
 
   List<SearchHit> cachedPeople();
 

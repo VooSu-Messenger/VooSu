@@ -137,7 +137,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get ok => 'OK';
 
   @override
-  String get noChats => 'Нет чатов.\nНайдите пользователя или создайте группу';
+  String get noChats => 'Нет чатов';
 
   @override
   String get searchHint => 'Имя или @username';

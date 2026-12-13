@@ -1,3 +1,3 @@
 abstract final class FeatureFlags {
-  static const bool foldersEnabled = false;
+  static const bool foldersEnabled = true;
 }

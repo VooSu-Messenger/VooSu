@@ -313,7 +313,7 @@ abstract class AppLocalizations {
   /// No description provided for @noChats.
   ///
   /// In ru, this message translates to:
-  /// **'Нет чатов.\nНайдите пользователя или создайте группу'**
+  /// **'Нет чатов'**
   String get noChats;
 
   /// No description provided for @searchHint.

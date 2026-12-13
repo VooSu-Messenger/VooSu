@@ -8,6 +8,10 @@ class Chat {
     this.photoFileId,
     this.unread = 0,
     this.online = false,
+    this.muted = false,
+    this.pinned = false,
+    this.archived = false,
+    this.lastSeen,
   });
 
   final String id;
@@ -18,4 +22,8 @@ class Chat {
   final String? photoFileId;
   final int unread;
   final bool online;
+  final bool muted;
+  final bool pinned;
+  final bool archived;
+  final DateTime? lastSeen;
 }

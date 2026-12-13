@@ -2,8 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:voosu/data/local/avatar_cache.dart';
-import 'package:voosu/domain/entities/session.dart';
+import 'package:voosu/data/local/own_profile_store.dart';
 import 'package:voosu/domain/repositories/auth_repository.dart';
 import 'package:voosu/domain/usecases/auth/logout.dart';
 import 'package:voosu/domain/usecases/profile/clear_profile_photo.dart';
@@ -24,6 +23,7 @@ class SettingsState {
     this.savingName = false,
     this.savingUsername = false,
     this.savingEmail = false,
+    this.emailPending,
     this.loggingOut = false,
     this.loggedOut = false,
     this.photoFileId,
@@ -42,6 +42,7 @@ class SettingsState {
   final bool savingName;
   final bool savingUsername;
   final bool savingEmail;
+  final String? emailPending;
   final bool loggingOut;
   final bool loggedOut;
   final String? photoFileId;
@@ -60,6 +61,8 @@ class SettingsState {
     bool? savingName,
     bool? savingUsername,
     bool? savingEmail,
+    String? emailPending,
+    bool clearEmailPending = false,
     bool? loggingOut,
     bool? loggedOut,
     String? photoFileId,
@@ -83,6 +86,9 @@ class SettingsState {
       savingName: savingName ?? this.savingName,
       savingUsername: savingUsername ?? this.savingUsername,
       savingEmail: savingEmail ?? this.savingEmail,
+      emailPending: clearEmailPending
+          ? null
+          : (emailPending ?? this.emailPending),
       loggingOut: loggingOut ?? this.loggingOut,
       loggedOut: loggedOut ?? this.loggedOut,
       photoFileId: clearPhotoFileId ? null : (photoFileId ?? this.photoFileId),
@@ -108,7 +114,7 @@ class SettingsCubit extends Cubit<SettingsState> {
     this._logout,
     this._updatePhoto,
     this._clearPhoto,
-    this._avatars,
+    this._ownProfile,
   ) : super(const SettingsState());
 
   final GetProfile _getProfile;
@@ -118,7 +124,7 @@ class SettingsCubit extends Cubit<SettingsState> {
   final Logout _logout;
   final UpdateProfilePhoto _updatePhoto;
   final ClearProfilePhoto _clearPhoto;
-  final AvatarCache _avatars;
+  final OwnProfileStore _ownProfile;
   final ImagePicker _picker = ImagePicker();
 
   Future<void> load() async {
@@ -126,6 +132,7 @@ class SettingsCubit extends Cubit<SettingsState> {
     try {
       final session = await _auth.readSession();
       final user = await _getProfile();
+      await _ownProfile.applyUser(user);
       emit(
         state.copyWith(
           loading: false,
@@ -192,41 +199,52 @@ class SettingsCubit extends Cubit<SettingsState> {
     }
   }
 
-  Future<void> saveEmail(String email) async {
-    if (state.savingName ||
-        state.savingUsername ||
-        state.savingEmail ||
-        state.loggingOut) {
-      return;
-    }
+  Future<void> requestEmailChange(String email) async {
+    if (_busy) return;
     final normalized = email.trim().toLowerCase();
     if (normalized.isEmpty || !_isValidEmail(normalized)) {
       emit(state.copyWith(error: 'Введите корректный email'));
       return;
     }
+    if (normalized == state.email.trim().toLowerCase()) {
+      emit(state.copyWith(error: 'Это ваш текущий email'));
+      return;
+    }
     emit(state.copyWith(savingEmail: true, clearError: true, clearSaved: true));
     try {
-      final session = await _auth.readSession();
-      if (session == null || session.token.isEmpty) {
-        throw StateError('Нет активной сессии');
-      }
-      await _auth.saveSession(
-        Session(
-          token: session.token,
-          userId: session.userId,
-          email: normalized,
-        ),
-      );
+      await _auth.requestEmailChange(normalized);
+      emit(state.copyWith(savingEmail: false, emailPending: normalized));
+    } catch (e) {
+      emit(state.copyWith(savingEmail: false, error: _message(e)));
+    }
+  }
+
+  Future<void> confirmEmailChange(String code) async {
+    final pending = state.emailPending;
+    if (_busy || pending == null) return;
+    final trimmed = code.trim();
+    if (trimmed.isEmpty) {
+      emit(state.copyWith(error: 'Введите код из письма'));
+      return;
+    }
+    emit(state.copyWith(savingEmail: true, clearError: true, clearSaved: true));
+    try {
+      final confirmed = await _auth.confirmEmailChange(pending, trimmed);
       emit(
         state.copyWith(
           savingEmail: false,
           savedKind: SettingsSaveKind.email,
-          email: normalized,
+          email: confirmed,
+          clearEmailPending: true,
         ),
       );
     } catch (e) {
       emit(state.copyWith(savingEmail: false, error: _message(e)));
     }
+  }
+
+  void cancelEmailChange() {
+    emit(state.copyWith(clearEmailPending: true, clearError: true));
   }
 
   bool get _busy =>
@@ -269,25 +287,16 @@ class SettingsCubit extends Cubit<SettingsState> {
       return;
     }
 
-    final oldId = state.photoFileId;
     emit(state.copyWith(uploadingPhoto: true, photoPreview: bytes));
     try {
       final user = await _updatePhoto(bytes: bytes, mime: mime, name: name);
-      final newId = user.photoFileId;
-      if (newId != null) {
-        await _avatars.put(newId, bytes);
-      }
-
-      if (oldId != null && oldId != newId) {
-        await _avatars.remove(oldId);
-      }
-      _avatars.notifyOwnPhotoChanged(newId);
+      await _ownProfile.applyUser(user, bytes: bytes);
       emit(
         state.copyWith(
           uploadingPhoto: false,
           clearPhotoPreview: true,
-          photoFileId: newId,
-          clearPhotoFileId: newId == null,
+          photoFileId: user.photoFileId,
+          clearPhotoFileId: user.photoFileId == null,
           savedKind: SettingsSaveKind.photo,
         ),
       );
@@ -307,7 +316,6 @@ class SettingsCubit extends Cubit<SettingsState> {
       return;
     }
 
-    final oldId = state.photoFileId;
     emit(
       state.copyWith(
         uploadingPhoto: true,
@@ -317,9 +325,8 @@ class SettingsCubit extends Cubit<SettingsState> {
       ),
     );
     try {
-      await _clearPhoto();
-      if (oldId != null) await _avatars.remove(oldId);
-      _avatars.notifyOwnPhotoChanged(null);
+      final user = await _clearPhoto();
+      await _ownProfile.applyUser(user);
       emit(
         state.copyWith(
           uploadingPhoto: false,

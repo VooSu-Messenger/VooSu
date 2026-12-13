@@ -3,14 +3,12 @@ import 'package:voosu/domain/entities/session.dart';
 import 'package:voosu/domain/entities/user.dart';
 
 abstract class AuthRepository {
-  // Сессия (локально)
   Future<void> saveSession(Session session);
 
   Future<Session?> readSession();
 
   Future<void> clearSession();
 
-  // Соединение (WebSocket)
   bool get isConnected;
 
   Stream<ConnectionStatus> get connectionStatus;
@@ -19,13 +17,10 @@ abstract class AuthRepository {
 
   Future<void> close();
 
-  /// Холодный старт офлайн: фоновый retry WS по сохранённому token
   void resumeSessionInBackground();
 
-  // Выход: закрыть соединение и сбросить локальные данные SDK
   Future<void> logout();
 
-  // Учётные данные (сервер)
   Future<void> setAuthenticationEmailAddress(String email);
 
   Future<({User user, Session session})> verifyEmailCode(
@@ -34,4 +29,8 @@ abstract class AuthRepository {
   );
 
   Future<({User user, Session session})> checkAuthenticationToken(String token);
+
+  Future<void> requestEmailChange(String newEmail);
+
+  Future<String> confirmEmailChange(String newEmail, String code);
 }

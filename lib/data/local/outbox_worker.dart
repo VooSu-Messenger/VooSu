@@ -16,6 +16,7 @@ class OutboxWorker {
 
   StreamSubscription<ConnectionStatus>? _sub;
   bool _flushing = false;
+  bool _queuedFlush = false;
   bool _started = false;
 
   void start() {
@@ -41,16 +42,28 @@ class OutboxWorker {
   Future<void> flush() => flushTopic(null);
 
   Future<void> flushTopic(String? topicId) async {
-    if (_flushing || !_sdk.isConnected || !_sdk.isAuthorized) {
+    if (!_sdk.isConnected || !_sdk.isAuthorized) {
+      return;
+    }
+    if (_flushing) {
+      _queuedFlush = true;
       return;
     }
 
     _flushing = true;
     try {
-      final pending = await _db.pendingOutbox(topicId: topicId);
-      for (final item in pending) {
-        if (!_sdk.isConnected) break;
-        await _sendOne(item);
+      var filter = topicId;
+      while (true) {
+        _queuedFlush = false;
+        final pending = await _db.pendingOutbox(topicId: filter);
+        for (final item in pending) {
+          if (!_sdk.isConnected) break;
+          await _sendOne(item);
+        }
+
+        if (!_queuedFlush) break;
+
+        filter = null;
       }
     } finally {
       _flushing = false;
@@ -62,8 +75,18 @@ class OutboxWorker {
 
     try {
       final topic = await _ensureOpen(item.topicId);
+      final resolved = topic.name ?? item.topicId;
+      if (resolved != item.topicId) {
+        await _db.remapTopicId(item.topicId, resolved);
+      }
+
       final payload = jsonDecode(item.payloadJson);
-      final ctrl = await topic.sendMessage(payload);
+      Map<String, dynamic>? head;
+      if (item.headJson.isNotEmpty) {
+        final decoded = jsonDecode(item.headJson);
+        if (decoded is Map) head = Map<String, dynamic>.from(decoded);
+      }
+      final ctrl = await topic.sendMessage(payload, head: head);
       if (ctrl == null || !CtrlMessages.isSuccess(ctrl.code)) {
         await _db.markMessageStatus(item.clientId, 'queued');
         return;
@@ -80,14 +103,14 @@ class OutboxWorker {
 
       await _db.promoteQueuedToSent(
         clientId: item.clientId,
-        topicId: item.topicId,
+        topicId: resolved,
         serverSeq: serverSeq,
         sentAt: ctrl.ts,
       );
 
       final text = _textFromPayload(payload);
       await _db.updateDialogPreview(
-        topicId: item.topicId,
+        topicId: resolved,
         preview: text,
         isMine: true,
         seq: serverSeq,

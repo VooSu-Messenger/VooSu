@@ -6,6 +6,9 @@ class SearchMessages {
 
   final SearchRepository _repository;
 
-  Future<List<MessageSearchHit>> call(String query, {int limit = 20}) =>
-      _repository.searchMessages(query, limit: limit);
+  Future<List<MessageSearchHit>> call(
+    String query, {
+    int limit = 20,
+    String? topicId,
+  }) => _repository.searchMessages(query, limit: limit, topicId: topicId);
 }

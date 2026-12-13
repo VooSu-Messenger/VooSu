@@ -9,9 +9,11 @@ import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
 import 'package:voosu/domain/entities/connection_status.dart';
 
 class PushNotificationService {
-  PushNotificationService(this._gateway);
+  PushNotificationService(this._gateway, {this.isTopicMuted});
 
   final VooSuSdkGateway _gateway;
+  final Future<bool> Function(String topicId)? isTopicMuted;
+
   FirebaseMessaging? _messaging;
 
   StreamSubscription<String>? _registeredSub;
@@ -62,10 +64,7 @@ class PushNotificationService {
     _openedSub = FirebaseMessaging.onMessageOpenedApp.listen(_openFromMessage);
 
     _foregroundSub = FirebaseMessaging.onMessage.listen((message) {
-      debugPrint(
-        'FCM foreground: messageId=${message.messageId} '
-        'topic=${message.data['topic']}',
-      );
+      unawaited(_onForegroundMessage(message));
     });
 
     _registeredSub = _msg.onRegistered.listen((fid) {
@@ -84,6 +83,25 @@ class PushNotificationService {
     });
 
     await syncFidNow();
+  }
+
+  Future<void> _onForegroundMessage(RemoteMessage message) async {
+    final topic = message.data['topic']?.toString().trim() ?? '';
+    final muted = topic.isNotEmpty && await _isMuted(topic);
+    debugPrint(
+      'FCM foreground: messageId=${message.messageId} topic=$topic'
+      '${muted ? ' (muted, skipped)' : ''}',
+    );
+  }
+
+  Future<bool> _isMuted(String topicId) async {
+    final check = isTopicMuted;
+    if (check == null) return false;
+    try {
+      return await check(topicId);
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> syncFidNow() async {

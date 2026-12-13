@@ -21,6 +21,8 @@ import 'package:voosu/presentation/widgets/avatar_placeholder.dart';
 import 'package:voosu/presentation/widgets/pressable_scale.dart';
 import 'package:voosu/presentation/widgets/skeleton.dart';
 
+enum _ChatMenuAction { folders, mute, pin, archive, leave, deleteLocal }
+
 class ChatsListView extends StatefulWidget {
   const ChatsListView({
     super.key,
@@ -42,6 +44,7 @@ class _ChatsListViewState extends State<ChatsListView> {
   late final SearchCubit _searchCubit;
   late final TextEditingController _searchController;
   StreamSubscription<void>? _foldersSub;
+  bool _showArchived = false;
 
   @override
   void initState() {
@@ -83,9 +86,12 @@ class _ChatsListViewState extends State<ChatsListView> {
   }
 
   List<Chat> _filtered(List<Chat> chats) {
-    if (!FeatureFlags.foldersEnabled) return chats;
+    final byArchive = chats
+        .where((c) => c.archived == _showArchived)
+        .toList(growable: false);
+    if (!FeatureFlags.foldersEnabled) return byArchive;
     final folderId = _folders.selectedId;
-    if (folderId == ChatFoldersStore.allId) return chats;
+    if (folderId == ChatFoldersStore.allId) return byArchive;
     ChatFolder? folder;
     for (final item in _folders.folders) {
       if (item.id == folderId) {
@@ -94,7 +100,7 @@ class _ChatsListViewState extends State<ChatsListView> {
       }
     }
     final ids = folder?.topicIds ?? const <String>{};
-    return chats.where((c) => ids.contains(c.id)).toList(growable: false);
+    return byArchive.where((c) => ids.contains(c.id)).toList(growable: false);
   }
 
   Future<void> _pickFoldersForChat(BuildContext context, Chat chat) async {
@@ -146,18 +152,182 @@ class _ChatsListViewState extends State<ChatsListView> {
   }
 
   Future<void> _showChatMenu(BuildContext context, Chat chat) async {
-    if (_folders.folders.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(context.l10n.noFolders)));
+    final isGroup = chat.id.startsWith('grp');
+    final action = await showModalBottomSheet<_ChatMenuAction>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: AppColors.bgList,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(SurfaceTokens.radiusLg),
+        ),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (FeatureFlags.foldersEnabled)
+                ListTile(
+                  leading: const Icon(Icons.folder_outlined),
+                  title: const Text('Папки'),
+                  onTap: () =>
+                      Navigator.of(sheetContext).pop(_ChatMenuAction.folders),
+                ),
+              ListTile(
+                leading: Icon(
+                  chat.muted
+                      ? Icons.notifications_active_outlined
+                      : Icons.notifications_off_outlined,
+                ),
+                title: Text(
+                  chat.muted ? 'Включить уведомления' : 'Отключить уведомления',
+                ),
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(_ChatMenuAction.mute),
+              ),
+              ListTile(
+                leading: Icon(
+                  chat.pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                ),
+                title: Text(chat.pinned ? 'Открепить' : 'Закрепить'),
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(_ChatMenuAction.pin),
+              ),
+              ListTile(
+                leading: Icon(
+                  chat.archived
+                      ? Icons.unarchive_outlined
+                      : Icons.archive_outlined,
+                ),
+                title: Text(chat.archived ? 'Из архива' : 'В архив'),
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(_ChatMenuAction.archive),
+              ),
+              if (isGroup)
+                ListTile(
+                  leading: const Icon(Icons.logout, color: AppColors.error),
+                  title: const Text('Выйти из группы'),
+                  onTap: () =>
+                      Navigator.of(sheetContext).pop(_ChatMenuAction.leave),
+                )
+              else
+                ListTile(
+                  leading: const Icon(
+                    Icons.delete_outline,
+                    color: AppColors.error,
+                  ),
+                  title: const Text('Удалить чат на устройстве'),
+                  onTap: () =>
+                      Navigator.of(sheetContext)
+                          .pop(_ChatMenuAction.deleteLocal),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (action == null || !context.mounted) return;
+    switch (action) {
+      case _ChatMenuAction.folders:
+        if (_folders.folders.isEmpty) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(context.l10n.noFolders)));
+          return;
+        }
+        await _pickFoldersForChat(context, chat);
+      case _ChatMenuAction.mute:
+        await _applyPrefs(context, chat.id, muted: !chat.muted);
+      case _ChatMenuAction.pin:
+        await _applyPrefs(context, chat.id, pinned: !chat.pinned);
+      case _ChatMenuAction.archive:
+        await _applyPrefs(context, chat.id, archived: !chat.archived);
+      case _ChatMenuAction.leave:
+        await _confirmAndRun(
+          context,
+          chat,
+          title: 'Выйти из группы?',
+          message:
+              'Вы покинете «${chat.title}», локальная история будет удалена.',
+          confirmLabel: 'Выйти',
+          run: (cubit) => cubit.leaveChat(chat.id),
+        );
+      case _ChatMenuAction.deleteLocal:
+        await _confirmAndRun(
+          context,
+          chat,
+          title: 'Удалить чат?',
+          message:
+              'Переписка с «${chat.title}» будет удалена только на этом устройстве.',
+          confirmLabel: 'Удалить',
+          run: (cubit) => cubit.deleteLocal(chat.id),
+        );
+    }
+  }
+
+  Future<void> _applyPrefs(
+    BuildContext context,
+    String topicId, {
+    bool? muted,
+    bool? pinned,
+    bool? archived,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final error = await context.read<ChatsCubit>().setPrefs(
+      topicId,
+      muted: muted,
+      pinned: pinned,
+      archived: archived,
+    );
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
+
+  Future<void> _confirmAndRun(
+    BuildContext context,
+    Chat chat, {
+    required String title,
+    required String message,
+    required String confirmLabel,
+    required Future<String?> Function(ChatsCubit cubit) run,
+  }) async {
+    final cubit = context.read<ChatsCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(context.l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final error = await run(cubit);
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
       return;
     }
-    await _pickFoldersForChat(context, chat);
+    if (widget.selectedTopicId == chat.id) {
+      router.go('/home');
+    }
   }
 
   Widget _buildChatList(BuildContext context, ChatsState state) {
     final l10n = context.l10n;
     final drafts = getIt<DraftStore>();
     final chats = _filtered(state.chats);
+    final archivedCount = state.chats.where((c) => c.archived).length;
 
     if (state.chats.isEmpty) {
       return Center(
@@ -172,7 +342,7 @@ class _ChatsListViewState extends State<ChatsListView> {
         ),
       );
     }
-    if (chats.isEmpty) {
+    if (chats.isEmpty && !_showArchived && archivedCount == 0) {
       return Center(
         child: Text(
           l10n.nothingFound,
@@ -182,13 +352,29 @@ class _ChatsListViewState extends State<ChatsListView> {
       );
     }
 
+    final showArchiveRow = _showArchived || archivedCount > 0;
+
     return StreamBuilder<void>(
       stream: drafts.changes,
       builder: (context, _) {
         return ListView.builder(
           padding: const EdgeInsets.symmetric(vertical: 4),
-          itemCount: chats.length,
-          itemBuilder: (context, index) {
+          itemCount: chats.length + (showArchiveRow ? 1 : 0),
+          itemBuilder: (context, rawIndex) {
+            if (showArchiveRow && rawIndex == 0) {
+              return ListTile(
+                dense: true,
+                leading: Icon(
+                  _showArchived ? Icons.arrow_back : Icons.archive_outlined,
+                  color: AppColors.textSecondary,
+                ),
+                title: Text(
+                  _showArchived ? 'Назад к чатам' : 'Архив ($archivedCount)',
+                ),
+                onTap: () => setState(() => _showArchived = !_showArchived),
+              );
+            }
+            final index = showArchiveRow ? rawIndex - 1 : rawIndex;
             final chat = chats[index];
             final draft = drafts.get(chat.id);
             final preview = draft ?? chat.lastMessagePreview?.trim();
@@ -197,12 +383,12 @@ class _ChatsListViewState extends State<ChatsListView> {
             final selected = widget.selectedTopicId == chat.id;
             final timeLabel = formatChatListTime(chat.touched);
             return _ChatRow(
+              key: ValueKey(chat.id),
               selected: selected,
               onTap: () => _openChat(context, chat.id, chat.title),
-              onLongPress: FeatureFlags.foldersEnabled
-                  ? () => _showChatMenu(context, chat)
-                  : null,
+              onLongPress: () => _showChatMenu(context, chat),
               leading: AvatarPlaceholder(
+                key: ValueKey('avatar-${chat.id}-${chat.photoFileId ?? ''}'),
                 title: chat.title,
                 isGroup: isGroup,
                 online: !isGroup && chat.online,
@@ -214,9 +400,9 @@ class _ChatsListViewState extends State<ChatsListView> {
               preview: preview,
               draftPrefix: draft != null ? '${l10n.draft}: ' : null,
               unread: unread,
-              onMenu: FeatureFlags.foldersEnabled
-                  ? () => _showChatMenu(context, chat)
-                  : null,
+              muted: chat.muted,
+              pinned: chat.pinned,
+              onMenu: () => _showChatMenu(context, chat),
             );
           },
         );
@@ -362,6 +548,7 @@ class _ChatsListViewState extends State<ChatsListView> {
 
 class _ChatRow extends StatefulWidget {
   const _ChatRow({
+    super.key,
     required this.selected,
     required this.onTap,
     required this.leading,
@@ -370,6 +557,8 @@ class _ChatRow extends StatefulWidget {
     required this.preview,
     required this.draftPrefix,
     required this.unread,
+    this.muted = false,
+    this.pinned = false,
     this.onLongPress,
     this.onMenu,
   });
@@ -383,6 +572,8 @@ class _ChatRow extends StatefulWidget {
   final String? preview;
   final String? draftPrefix;
   final int unread;
+  final bool muted;
+  final bool pinned;
   final VoidCallback? onMenu;
 
   @override
@@ -433,6 +624,24 @@ class _ChatRowState extends State<_ChatRow> {
                             style: Theme.of(context).textTheme.titleSmall,
                           ),
                         ),
+                        if (widget.muted)
+                          const Padding(
+                            padding: EdgeInsets.only(left: 4),
+                            child: Icon(
+                              Icons.notifications_off_outlined,
+                              size: 14,
+                              color: AppColors.hint,
+                            ),
+                          ),
+                        if (widget.pinned)
+                          const Padding(
+                            padding: EdgeInsets.only(left: 4),
+                            child: Icon(
+                              Icons.push_pin,
+                              size: 13,
+                              color: AppColors.hint,
+                            ),
+                          ),
                         if (widget.timeLabel.isNotEmpty)
                           Text(
                             widget.timeLabel,
@@ -481,7 +690,7 @@ class _ChatRowState extends State<_ChatRow> {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.accent,
+                    color: widget.muted ? AppColors.hint : AppColors.accent,
                     borderRadius: SurfaceTokens.pillRadius,
                   ),
                   child: Text(

@@ -25,12 +25,13 @@ GoRouter _createAppRouter() {
     refreshListenable: getIt<SessionExpiredGuard>(),
     redirect: (context, state) {
       final loc = state.matchedLocation;
+      final isAuthFlow = loc == '/login' || loc.startsWith('/login/');
+      final hasToken = getIt<SecureTokenStorage>().hasTokenSync;
+
       if (loc == '/') {
         return null;
       }
 
-      final isAuthFlow = loc == '/login' || loc.startsWith('/login/');
-      final hasToken = getIt<SecureTokenStorage>().hasTokenSync;
       if (!hasToken && !isAuthFlow) {
         return '/login';
       }

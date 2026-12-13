@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/core/l10n/context_l10n.dart';
 import 'package:voosu/core/theme/app_theme.dart';
+import 'package:voosu/core/util/chat_time_format.dart';
 import 'package:voosu/data/local/local_message_database.dart';
+import 'package:voosu/domain/usecases/chat/observe_peer_last_seen.dart';
+import 'package:voosu/presentation/screens/media/chat_media_screen.dart';
 import 'package:voosu/presentation/screens/settings/settings_menu_tile.dart';
 import 'package:voosu/presentation/widgets/app_scaffold.dart';
 import 'package:voosu/presentation/widgets/avatar_placeholder.dart';
@@ -29,10 +32,12 @@ class PeerProfileScreen extends StatefulWidget {
 
 class _PeerProfileScreenState extends State<PeerProfileScreen> {
   String? _photoFileId;
+  late Stream<DateTime?> _lastSeen;
 
   @override
   void initState() {
     super.initState();
+    _lastSeen = getIt<ObservePeerLastSeen>()(widget.topicId);
     _photoFileId = widget.photoFileId;
     if (_photoFileId == null || _photoFileId!.isEmpty) {
       _loadPhoto();
@@ -42,6 +47,9 @@ class _PeerProfileScreenState extends State<PeerProfileScreen> {
   @override
   void didUpdateWidget(PeerProfileScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.topicId != widget.topicId) {
+      _lastSeen = getIt<ObservePeerLastSeen>()(widget.topicId);
+    }
     if (oldWidget.photoFileId != widget.photoFileId &&
         widget.photoFileId != null) {
       _photoFileId = widget.photoFileId;
@@ -83,11 +91,22 @@ class _PeerProfileScreenState extends State<PeerProfileScreen> {
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    widget.online ? l10n.online : l10n.lastSeenPlaceholder,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: AppColors.textSecondary),
+                  StreamBuilder<DateTime?>(
+                    stream: _lastSeen,
+                    builder: (context, snapshot) {
+                      final seen = snapshot.data;
+                      final label = widget.online
+                          ? l10n.online
+                          : (seen != null
+                                ? formatLastSeenRu(seen)
+                                : l10n.lastSeenPlaceholder);
+                      return Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(color: AppColors.textSecondary),
+                      );
+                    },
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -97,6 +116,21 @@ class _PeerProfileScreenState extends State<PeerProfileScreen> {
                         ?.copyWith(color: AppColors.hint),
                   ),
                 ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        SettingsSectionCard(
+          children: [
+            SettingsMenuTile(
+              icon: Icons.perm_media_outlined,
+              title: 'Медиа',
+              showDivider: false,
+              onTap: () => showChatMediaScreen(
+                context,
+                topicId: widget.topicId,
+                title: widget.title,
               ),
             ),
           ],
