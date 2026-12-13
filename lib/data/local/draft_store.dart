@@ -31,6 +31,12 @@ class DraftStore {
     }
   }
 
+  void clearAll() {
+    if (_drafts.isEmpty) return;
+    _drafts.clear();
+    _scheduleNotify();
+  }
+
   void _scheduleNotify() {
     _dirty = true;
     if (_notifyTimer?.isActive ?? false) return;

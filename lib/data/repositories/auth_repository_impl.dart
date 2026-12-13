@@ -44,9 +44,9 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<void> logout() => _sdk.logout();
 
-  Future<void> _ensureConnected({String? authToken}) async {
+  Future<void> _ensureConnected() async {
     if (!_sdk.isConnected) {
-      await _sdk.connect(authToken: authToken);
+      await _sdk.connect();
     }
   }
 
@@ -131,7 +131,7 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<({User user, Session session})> checkAuthenticationToken(
     String token,
   ) async {
-    await _ensureConnected(authToken: token);
+    await _ensureConnected();
     final ctrl = await _sdk.checkAuthenticationToken(token);
     final stored = await readSession();
     return _fromCtrl(ctrl, stored?.email);

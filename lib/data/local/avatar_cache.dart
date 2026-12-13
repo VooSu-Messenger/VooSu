@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:voosu/core/local/local_data_path.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
 
 class AvatarCache {
@@ -104,6 +104,23 @@ class AvatarCache {
     }
   }
 
+  Future<void> clearAll() async {
+    _memory.clear();
+    _inFlight.clear();
+    _ownPhoto.add(null);
+    if (kIsWeb) {
+      return;
+    }
+    
+    try {
+      final dir = _dir ?? await localAvatarDirectory();
+      if (await dir.exists()) {
+        await dir.delete(recursive: true);
+      }
+      _dir = null;
+    } catch (_) {}
+  }
+
   Future<Uint8List?> _readDisk(String id) async {
     final file = await _file(id);
     if (file == null) {
@@ -124,9 +141,7 @@ class AvatarCache {
     try {
       var dir = _dir;
       if (dir == null) {
-        final base = await getApplicationSupportDirectory();
-        dir = Directory(p.join(base.path, 'avatars'));
-        await dir.create(recursive: true);
+        dir = await localAvatarDirectory();
         _dir = dir;
       }
 

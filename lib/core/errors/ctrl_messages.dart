@@ -32,4 +32,6 @@ abstract final class CtrlMessages {
   }
 
   static bool isSuccess(int? code) => code != null && code >= 200 && code < 300;
+
+  static bool isUnauthorized(int? code) => code == 401;
 }

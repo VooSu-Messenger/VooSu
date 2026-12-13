@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:voosu/core/errors/ctrl_guard.dart';
 import 'package:voosu/core/errors/ctrl_messages.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
 import 'package:voosu/domain/entities/user.dart';
@@ -21,9 +22,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
     final me = _client.getMe();
     if (!me.isOpen) {
       final ctrl = await me.open(me.startMetaQuery().build(), null);
-      if (!CtrlMessages.isSuccess(ctrl.code)) {
-        throw StateError(CtrlMessages.messageFor(ctrl.code));
-      }
+      ensureCtrlSuccess(ctrl.code);
     }
     return me;
   }
@@ -52,9 +51,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
     final ctrl = await me.setMeta(
       sdk.SetParams(desc: sdk.ChatInfo(public: {'fn': fn, 'ln': ln})),
     );
-    if (!CtrlMessages.isSuccess(ctrl.code)) {
-      throw StateError(CtrlMessages.messageFor(ctrl.code));
-    }
+    ensureCtrlSuccess(ctrl.code);
 
     return _userFromMe(me);
   }
@@ -74,6 +71,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
     final ctrl = await me.setMeta(
       sdk.SetParams(desc: sdk.ChatInfo(public: {'un': un})),
     );
+
     if (!CtrlMessages.isSuccess(ctrl.code)) {
       throw StateError(
         ctrl.code == 400
@@ -81,6 +79,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
             : CtrlMessages.messageFor(ctrl.code),
       );
     }
+    
     return _userFromMe(me);
   }
 
@@ -98,9 +97,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
     final me = await _ensureMe();
     final uploaded = await _client.uploadFile(bytes, mime: m, name: name);
     final ctrl = await _client.setPhoto(uploaded.fileId) as sdk.CtrlMessage;
-    if (!CtrlMessages.isSuccess(ctrl.code)) {
-      throw StateError(CtrlMessages.messageFor(ctrl.code));
-    }
+    ensureCtrlSuccess(ctrl.code);
 
     final user = _userFromMe(me);
     return user.photoFileId == uploaded.fileId
@@ -112,9 +109,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
   Future<User> clearPhoto() async {
     final me = await _ensureMe();
     final ctrl = await _client.setPhoto(null) as sdk.CtrlMessage;
-    if (!CtrlMessages.isSuccess(ctrl.code)) {
-      throw StateError(CtrlMessages.messageFor(ctrl.code));
-    }
+    ensureCtrlSuccess(ctrl.code);
 
     return _copyWithPhoto(_userFromMe(me), null);
   }

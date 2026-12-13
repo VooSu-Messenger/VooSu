@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:voosu/core/errors/ctrl_guard.dart';
 import 'package:voosu/core/errors/ctrl_messages.dart';
 import 'package:voosu/core/utils/public_name.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
@@ -44,9 +45,7 @@ class SearchRepositoryImpl implements SearchRepository {
     final fnd = _client.getSearch();
     if (!fnd.isOpen) {
       final ctrl = await fnd.open(fnd.startMetaQuery().build(), null);
-      if (!CtrlMessages.isSuccess(ctrl.code)) {
-        throw StateError(CtrlMessages.messageFor(ctrl.code));
-      }
+      ensureCtrlSuccess(ctrl.code);
     }
 
     final completer = Completer<List<SearchHit>>();
@@ -65,9 +64,7 @@ class SearchRepositoryImpl implements SearchRepository {
 
     try {
       final ctrl = await fnd.searchUsers(trimmed, limit: limit, offset: offset);
-      if (!CtrlMessages.isSuccess(ctrl.code)) {
-        throw StateError(CtrlMessages.messageFor(ctrl.code));
-      }
+      ensureCtrlSuccess(ctrl.code);
 
       if (!completer.isCompleted) {
         completer.complete(_mapHits(fnd.results));
@@ -125,18 +122,22 @@ class SearchRepositoryImpl implements SearchRepository {
       final me = _client.getMe();
       if (!me.isOpen) {
         final ctrl = await me.open(me.startMetaQuery().build(), null);
+
         if (!CtrlMessages.isSuccess(ctrl.code)) {
           return localHits;
         }
       }
       final ctrl = await me.searchMessages(trimmed, limit: limit);
+
       if (!CtrlMessages.isSuccess(ctrl.code)) {
         return localHits;
       }
+
       final params = ctrl.params;
       if (params is! Map) {
         return localHits;
       }
+      
       final rawHits = params['hits'];
       if (rawHits is! List) {
         return localHits;

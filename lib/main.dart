@@ -8,7 +8,7 @@ import 'package:voosu/core/desktop/desktop_window.dart';
 import 'package:voosu/core/di/service_locator.dart';
 import 'package:voosu/data/push/firebase_messaging_background.dart';
 import 'package:voosu/data/push/push_notification_service.dart';
-import 'package:voosu/firebase_options.dart';
+import 'package:voosu/generated/firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

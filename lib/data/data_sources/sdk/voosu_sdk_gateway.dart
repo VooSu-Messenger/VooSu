@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:voosu_sdk/voosu_sdk.dart' as sdk;
+import 'package:rxdart/rxdart.dart';
 import 'package:voosu/core/config/app_config.dart';
 import 'package:voosu/data/data_sources/local/secure_token_storage.dart';
 import 'package:voosu/domain/entities/connection_status.dart';
-import 'package:rxdart/rxdart.dart';
+import 'package:voosu_sdk/voosu_sdk.dart' as sdk;
 
 class VooSuSdkGateway {
   VooSuSdkGateway(AppConfig config, this._tokens)
@@ -25,6 +25,12 @@ class VooSuSdkGateway {
       _status.add(ConnectionStatus.disconnected);
       _scheduleReconnect();
     });
+    _unauthorizedSub = _client.onUnauthorized.listen((_) {
+      _autoReconnect = false;
+      _reconnectTimer?.cancel();
+      unawaited(_tokens.clear());
+      onUnauthorized?.call();
+    });
   }
 
   final SecureTokenStorage _tokens;
@@ -32,10 +38,13 @@ class VooSuSdkGateway {
   final BehaviorSubject<ConnectionStatus> _status =
       BehaviorSubject<ConnectionStatus>.seeded(ConnectionStatus.disconnected);
 
+  StreamSubscription<void>? _unauthorizedSub;
   Timer? _reconnectTimer;
   int _reconnectAttempt = 0;
   bool _autoReconnect = true;
   bool _reconnectInFlight = false;
+
+  void Function()? onUnauthorized;
 
   sdk.VooSuSdk get client => _client;
 
@@ -54,13 +63,19 @@ class VooSuSdkGateway {
     _reconnectTimer?.cancel();
     _status.add(ConnectionStatus.connecting);
     try {
-      await _client
-          .connect(authToken: authToken)
-          .timeout(const Duration(seconds: 12));
+      await _client.connect().timeout(const Duration(seconds: 12));
+      if (authToken != null && authToken.isNotEmpty) {
+        await _loginOrReject(authToken);
+      }
+
       _status.add(ConnectionStatus.connected);
       _reconnectAttempt = 0;
-    } catch (_) {
+    } catch (e) {
       _status.add(ConnectionStatus.disconnected);
+      if (!_autoReconnect) {
+        rethrow;
+      }
+
       _scheduleReconnect();
       rethrow;
     }
@@ -126,18 +141,39 @@ class VooSuSdkGateway {
         return;
       }
       _status.add(ConnectionStatus.connecting);
-      await _client.connect(authToken: token);
-      if (!_client.isAuthorized) {
-        await _client.checkAuthenticationToken(token);
-      }
+      await _client.connect();
+      await _loginOrReject(token);
       _status.add(ConnectionStatus.connected);
       _reconnectAttempt = 0;
     } catch (_) {
+      if (!_autoReconnect) {
+        return;
+      }
       _status.add(ConnectionStatus.disconnected);
       _scheduleReconnect();
     } finally {
       _reconnectInFlight = false;
     }
+  }
+
+  Future<void> _loginOrReject(String token) async {
+    final ctrl = await _client.authenticateWithToken(token);
+    final code = ctrl.code ?? 500;
+    if (code >= 200 && code < 300) {
+      return;
+    }
+    
+    await _rejectStoredSession();
+    throw StateError('session rejected: $code');
+  }
+
+  Future<void> _rejectStoredSession() async {
+    _autoReconnect = false;
+    _reconnectTimer?.cancel();
+    await _tokens.clear();
+    _client.clearLocalState();
+    _status.add(ConnectionStatus.disconnected);
+    onUnauthorized?.call();
   }
 
   Future<sdk.CtrlMessage> setAuthenticationEmailAddress(String email) {
@@ -155,6 +191,7 @@ class VooSuSdkGateway {
   void dispose() {
     _autoReconnect = false;
     _reconnectTimer?.cancel();
+    _unauthorizedSub?.cancel();
     _status.close();
   }
 }

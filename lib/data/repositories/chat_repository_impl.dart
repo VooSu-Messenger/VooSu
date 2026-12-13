@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:uuid/uuid.dart';
-import 'package:voosu/core/errors/ctrl_messages.dart';
+import 'package:voosu/core/errors/ctrl_guard.dart';
 import 'package:voosu/core/utils/public_name.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
 import 'package:voosu/data/local/local_message_database.dart';
@@ -103,9 +103,7 @@ class ChatRepositoryImpl implements ChatRepository {
     final topic = _client.getChat(topicId);
     if (!topic.isOpen) {
       final ctrl = await topic.open(topic.startMetaQuery().build(), null);
-      if (!CtrlMessages.isSuccess(ctrl.code)) {
-        throw StateError(CtrlMessages.messageFor(ctrl.code));
-      }
+      ensureCtrlSuccess(ctrl.code);
     }
     final resolved = topic.name ?? topicId;
     if (resolved != topicId) {
@@ -354,9 +352,7 @@ class ChatRepositoryImpl implements ChatRepository {
       sdk.GetQuery(),
       sdk.SetParams(desc: sdk.ChatInfo(public: <String, dynamic>{'fn': name})),
     );
-    if ((ctrl.code ?? 500) >= 300) {
-      throw StateError(CtrlMessages.messageFor(ctrl.code ?? 500));
-    }
+    ensureCtrlSuccess(ctrl.code ?? 500);
 
     final topicId = chat.name ?? ctrl.topic;
     if (topicId == null || topicId.isEmpty) {
@@ -396,9 +392,7 @@ class ChatRepositoryImpl implements ChatRepository {
     final topic = _client.getChat(topicId);
     if (!topic.isOpen) {
       final ctrl = await topic.open(topic.startMetaQuery().build(), null);
-      if (!CtrlMessages.isSuccess(ctrl.code)) {
-        throw StateError(CtrlMessages.messageFor(ctrl.code));
-      }
+      ensureCtrlSuccess(ctrl.code);
     }
     return topic;
   }
@@ -417,9 +411,7 @@ class ChatRepositoryImpl implements ChatRepository {
       topic.startMetaQuery().withLaterSub(100).build(),
     );
     final code = _ctrlCode(ctrl);
-    if (!CtrlMessages.isSuccess(code)) {
-      throw StateError(CtrlMessages.messageFor(code));
-    }
+    ensureCtrlSuccess(code);
 
     final members = <GroupMember>[];
     for (final entry in topic.subscribers.entries) {
@@ -476,9 +468,7 @@ class ChatRepositoryImpl implements ChatRepository {
     final topic = await _ensureGroupOpen(topicId);
     final uploaded = await _client.uploadFile(bytes, mime: m, name: name);
     final ctrl = await topic.setPhoto(uploaded.fileId);
-    if (!CtrlMessages.isSuccess(ctrl.code)) {
-      throw StateError(CtrlMessages.messageFor(ctrl.code));
-    }
+    ensureCtrlSuccess(ctrl.code);
     final photoId = photoFromPublic(topic.public) ?? uploaded.fileId;
     final existing = await _db.dialogById(topic.name ?? topicId);
     await _db.upsertDialog(
@@ -493,9 +483,7 @@ class ChatRepositoryImpl implements ChatRepository {
   Future<void> clearGroupPhoto(String topicId) async {
     final topic = await _ensureGroupOpen(topicId);
     final ctrl = await topic.setPhoto(null);
-    if (!CtrlMessages.isSuccess(ctrl.code)) {
-      throw StateError(CtrlMessages.messageFor(ctrl.code));
-    }
+    ensureCtrlSuccess(ctrl.code);
     final existing = await _db.dialogById(topic.name ?? topicId);
     await _db.upsertDialog(
       topicId: topic.name ?? topicId,
@@ -508,27 +496,21 @@ class ChatRepositoryImpl implements ChatRepository {
   Future<void> inviteToGroup(String topicId, String userId) async {
     final topic = await _ensureGroupOpen(topicId);
     final ctrl = await topic.invite(userId, 'JRWP');
-    if (!CtrlMessages.isSuccess(ctrl.code)) {
-      throw StateError(CtrlMessages.messageFor(ctrl.code));
-    }
+    ensureCtrlSuccess(ctrl.code);
   }
 
   @override
   Future<void> kickGroupMember(String topicId, String userId) async {
     await _ensureGroupOpen(topicId);
     final code = _ctrlCode(await _client.removeChatMember(topicId, userId));
-    if (!CtrlMessages.isSuccess(code)) {
-      throw StateError(CtrlMessages.messageFor(code));
-    }
+    ensureCtrlSuccess(code);
   }
 
   @override
   Future<void> deleteGroup(String topicId) async {
     await _ensureGroupOpen(topicId);
     final code = _ctrlCode(await _client.deleteChat(topicId, true));
-    if (!CtrlMessages.isSuccess(code)) {
-      throw StateError(CtrlMessages.messageFor(code));
-    }
+    ensureCtrlSuccess(code);
     final resolved = _client.getChat(topicId).name ?? topicId;
     await _db.deleteDialogAndMessages(resolved);
     if (topicId != resolved) {
@@ -603,7 +585,7 @@ class ChatRepositoryImpl implements ChatRepository {
       subscriptions.add(
         _sdk.status.listen((status) {
           if (status == ConnectionStatus.connected) {
-            unawaited(attachLive());
+            unawaited(attachLive().catchError((_) {}));
           }
         }),
       );
@@ -711,9 +693,7 @@ class ChatRepositoryImpl implements ChatRepository {
     final resolved = _client.getChat(topicId).name ?? topicId;
     final topic = _client.getChat(resolved);
     final ctrl = await topic.deleteMessagesList([seq], true);
-    if (!CtrlMessages.isSuccess(ctrl.code)) {
-      throw StateError(CtrlMessages.messageFor(ctrl.code));
-    }
+    ensureCtrlSuccess(ctrl.code);
     await _db.deleteMessagesBySeq(resolved, [seq]);
     if (topicId != resolved) {
       await _db.deleteMessagesBySeq(topicId, [seq]);

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:voosu/core/errors/ctrl_guard.dart';
 import 'package:voosu/core/errors/ctrl_messages.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
 import 'package:voosu/data/local/local_message_database.dart';
@@ -110,9 +111,7 @@ class OutboxWorker {
     final topic = _sdk.client.getChat(topicId);
     if (!topic.isOpen) {
       final ctrl = await topic.open(topic.startMetaQuery().build(), null);
-      if (!CtrlMessages.isSuccess(ctrl.code)) {
-        throw StateError(CtrlMessages.messageFor(ctrl.code));
-      }
+      ensureCtrlSuccess(ctrl.code);
     }
 
     return topic;

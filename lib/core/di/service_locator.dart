@@ -1,5 +1,8 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
+import 'dart:async';
+
+import 'package:voosu/core/auth/session_expired_guard.dart';
 import 'package:voosu/core/config/app_config.dart';
 import 'package:voosu/data/data_sources/local/secure_token_storage.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
@@ -116,7 +119,16 @@ Future<void> setupServiceLocator(AppConfig config) async {
     ..registerFactory(() => RequestEmailCode(getIt()))
     ..registerFactory(() => VerifyEmailCode(getIt()))
     ..registerFactory(() => LoginToken(getIt()))
-    ..registerFactory(() => Logout(getIt(), getIt(), getIt()))
+    ..registerFactory(
+      () => Logout(
+        getIt(),
+        getIt(),
+        getIt(),
+        getIt<DraftStore>(),
+        getIt<AvatarCache>(),
+      ),
+    )
+    ..registerLazySingleton<SessionExpiredGuard>(() => SessionExpiredGuard())
     ..registerFactory(() => Connect(getIt()))
     ..registerFactory(() => WatchConnection(getIt()))
     ..registerFactory(() => ObserveChatList(getIt()))
@@ -190,4 +202,8 @@ Future<void> setupServiceLocator(AppConfig config) async {
         initialPhotoFileId: initialPhoto,
       ),
     );
+
+  getIt<VooSuSdkGateway>().onUnauthorized = () {
+    unawaited(getIt<SessionExpiredGuard>().handle());
+  };
 }

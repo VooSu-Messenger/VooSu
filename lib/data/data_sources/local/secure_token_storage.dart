@@ -75,6 +75,11 @@ class SecureTokenStorage {
     return Session(token: token, userId: userId, email: email);
   }
 
+  bool get hasTokenSync {
+    final token = _prefs.getString(_tokenKey);
+    return token != null && token.isNotEmpty;
+  }
+
   Future<void> clear() async {
     await _prefs.remove(_tokenKey);
     await _prefs.remove(_userKey);

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:voosu/core/local/local_data_path.dart';
 
 part 'local_message_database.g.dart';
 
@@ -55,16 +56,20 @@ class OutboxRows extends Table {
 @DriftDatabase(tables: [DialogRows, MessageRows, OutboxRows])
 class LocalMessageDatabase extends _$LocalMessageDatabase {
   LocalMessageDatabase([QueryExecutor? executor])
-    : super(
-        executor ??
-            driftDatabase(
-              name: 'voosu_messages',
-              web: DriftWebOptions(
-                sqlite3Wasm: Uri.parse('sqlite3.wasm'),
-                driftWorker: Uri.parse('drift_worker.js'),
-              ),
-            ),
-      );
+    : super(executor ?? _openConnection());
+
+  static QueryExecutor _openConnection() {
+    return driftDatabase(
+      name: 'voosu_messages',
+      native: DriftNativeOptions(
+        databaseDirectory: localDatabaseDirectory,
+      ),
+      web: DriftWebOptions(
+        sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+        driftWorker: Uri.parse('drift_worker.js'),
+      ),
+    );
+  }
 
   @override
   int get schemaVersion => 3;
