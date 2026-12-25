@@ -5,6 +5,7 @@ class MessageAttachment {
     this.name,
     this.mime,
     this.size,
+    this.thumb,
   });
 
   final String kind;
@@ -12,8 +13,19 @@ class MessageAttachment {
   final String? name;
   final String? mime;
   final int? size;
+  final String? thumb;
 
   bool get isImage => kind == 'image' || (mime?.startsWith('image/') ?? false);
+
+  bool get isVideo => kind == 'video' || (mime?.startsWith('video/') ?? false);
+
+  String? get previewFileId {
+    final t = thumb?.trim();
+    if (t != null && t.isNotEmpty) {
+      return t;
+    }
+    return null;
+  }
 
   String get displayName {
     final n = name?.trim();
@@ -36,12 +48,14 @@ class MessageAttachment {
       if (ref.isEmpty) continue;
 
       final size = body['size'];
+      final thumb = body['thumb']?.toString().trim();
       return MessageAttachment(
         kind: kind,
         fileId: ref,
         name: body['name']?.toString(),
         mime: body['mime']?.toString(),
         size: size is num ? size.toInt() : null,
+        thumb: (thumb == null || thumb.isEmpty) ? null : thumb,
       );
     }
     return null;

@@ -909,6 +909,8 @@ class ChatRepositoryImpl implements ChatRepository {
     final wire =
         (mimeType.startsWith('image/')
                 ? sdk.MessageContent.imageFrom(uploaded)
+                : mimeType.startsWith('video/')
+                ? sdk.MessageContent.videoFrom(uploaded)
                 : sdk.MessageContent.fileFrom(uploaded))
             .toWire();
 

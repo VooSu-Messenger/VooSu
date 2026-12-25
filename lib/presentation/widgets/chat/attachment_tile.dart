@@ -19,30 +19,38 @@ class AttachmentTile extends StatefulWidget {
 class _AttachmentTileState extends State<AttachmentTile> {
   final MediaCache _cache = getIt<MediaCache>();
   Uint8List? _bytes;
+  Uint8List? _preview;
   bool _cached = false;
   bool _loading = false;
   bool _failed = false;
   double _progress = 0;
+
+  String? get _previewId => widget.attachment.previewFileId;
 
   @override
   void initState() {
     super.initState();
     _bytes = _cache.peek(widget.attachment.fileId);
     _cached = _bytes != null;
+    _preview = _previewId == null ? null : _cache.peek(_previewId!);
     if (!_cached) {
       _checkDisk();
     }
+    _loadPreview();
   }
 
   @override
   void didUpdateWidget(AttachmentTile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.attachment.fileId != widget.attachment.fileId) {
+    if (oldWidget.attachment.fileId != widget.attachment.fileId ||
+        oldWidget.attachment.thumb != widget.attachment.thumb) {
       _bytes = _cache.peek(widget.attachment.fileId);
       _cached = _bytes != null;
+      _preview = _previewId == null ? null : _cache.peek(_previewId!);
       _failed = false;
       _loading = false;
       if (!_cached) _checkDisk();
+      _loadPreview();
     }
   }
 
@@ -57,6 +65,16 @@ class _AttachmentTileState extends State<AttachmentTile> {
       _cached = true;
       _bytes = bytes ?? _bytes;
     });
+  }
+
+  Future<void> _loadPreview() async {
+    final id = _previewId;
+    if (id == null) return;
+    if (_preview != null) return;
+    final bytes = await _cache.get(id);
+    if (!mounted || id != _previewId) return;
+    if (bytes == null) return;
+    setState(() => _preview = bytes);
   }
 
   Future<void> _download() async {
@@ -89,16 +107,49 @@ class _AttachmentTileState extends State<AttachmentTile> {
     return '${(size / (1024 * 1024)).toStringAsFixed(1)} МБ';
   }
 
+  Widget _previewImage(Uint8List bytes, {required bool video}) {
+    return ClipRRect(
+      borderRadius: SurfaceTokens.smRadius,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 240, maxWidth: 280),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Image.memory(bytes, fit: BoxFit.cover),
+            if (video)
+              const Icon(
+                Icons.play_circle_fill,
+                size: 48,
+                color: Colors.white70,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = widget.attachment;
     final bytes = _bytes;
     if (a.isImage && bytes != null) {
-      return ClipRRect(
-        borderRadius: SurfaceTokens.smRadius,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 240, maxWidth: 280),
-          child: Image.memory(bytes, fit: BoxFit.cover),
+      return _previewImage(bytes, video: false);
+    }
+
+    final preview = _preview;
+    if (preview != null && (a.isImage || a.isVideo)) {
+      return InkWell(
+        onTap: _cached ? null : _download,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _previewImage(preview, video: a.isVideo),
+            if (_loading) ...[
+              const SizedBox(height: 6),
+              LinearProgressIndicator(value: _progress > 0 ? _progress : null),
+            ],
+          ],
         ),
       );
     }
@@ -124,6 +175,8 @@ class _AttachmentTileState extends State<AttachmentTile> {
                 Icon(
                   a.isImage
                       ? Icons.image_outlined
+                      : a.isVideo
+                      ? Icons.videocam_outlined
                       : Icons.insert_drive_file_outlined,
                   size: 28,
                   color: AppColors.accent,
