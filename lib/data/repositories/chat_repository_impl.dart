@@ -173,6 +173,10 @@ class ChatRepositoryImpl implements ChatRepository {
   Future<void> _syncTopic(String topicId) async {
     if (!_sdk.isConnected) return;
     final resolvedId = await _resolveTopicId(topicId);
+    try {
+      await _sdk.ensureE2eReady();
+      await _client.prepareTopicE2e(resolvedId);
+    } catch (_) {}
     final topic = _client.getChat(resolvedId);
 
     await _outbox.flushTopic(resolvedId);
@@ -338,6 +342,7 @@ class ChatRepositoryImpl implements ChatRepository {
     }
     _bootstrapping = true;
     try {
+      await _sdk.ensureE2eReady();
       final me = _client.getMe();
       final waiting = _waitMeContacts(me);
       if (!me.isOpen) {
@@ -411,6 +416,7 @@ class ChatRepositoryImpl implements ChatRepository {
       throw StateError('offline');
     }
 
+    await _sdk.ensureE2eReady();
     final chat = _client.createGroupChat();
     final ctrl = await chat.open(
       sdk.GetQuery(),
@@ -570,6 +576,9 @@ class ChatRepositoryImpl implements ChatRepository {
     final topic = await _ensureGroupOpen(topicId);
     final ctrl = await topic.invite(userId, 'JRWP');
     ensureCtrlSuccess(ctrl.code);
+    try {
+      await _client.prepareTopicE2e(topic.name ?? topicId);
+    } catch (_) {}
   }
 
   @override
@@ -577,6 +586,10 @@ class ChatRepositoryImpl implements ChatRepository {
     await _ensureGroupOpen(topicId);
     final code = _ctrlCode(await _client.removeChatMember(topicId, userId));
     ensureCtrlSuccess(code);
+    try {
+      final resolved = _client.getChat(topicId).name ?? topicId;
+      await _client.rekeyTopicE2e(resolved);
+    } catch (_) {}
   }
 
   @override

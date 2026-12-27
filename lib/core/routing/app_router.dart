@@ -37,7 +37,7 @@ GoRouter _createAppRouter() {
       if (updateRequired && loc != '/update') {
         return '/update';
       }
-      
+
       if (!updateRequired && loc == '/update') {
         return '/';
       }

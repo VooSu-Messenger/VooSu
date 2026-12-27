@@ -41,7 +41,7 @@ class SplashScreen extends StatelessWidget {
             context.go('/update');
             return;
           }
-          
+
           if (state.status == SplashStatus.authenticated) {
             unawaited(getIt<PushNotificationService>().start());
             unawaited(getIt<OwnProfileStore>().refresh());

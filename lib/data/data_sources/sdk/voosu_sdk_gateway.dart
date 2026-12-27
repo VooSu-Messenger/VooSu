@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:rxdart/rxdart.dart';
 import 'package:voosu/core/config/app_config.dart';
+import 'package:voosu/data/data_sources/local/e2e_key_store.dart';
 import 'package:voosu/data/data_sources/local/secure_token_storage.dart';
 import 'package:voosu/domain/entities/connection_status.dart';
 import 'package:voosu_sdk/voosu_sdk.dart' as sdk;
@@ -9,7 +11,8 @@ import 'package:voosu_sdk/voosu_sdk.dart' as sdk;
 class VooSuSdkGateway {
   VooSuSdkGateway(
     AppConfig config,
-    this._tokens, {
+    this._tokens,
+    this._e2e, {
     required String appVersion,
     required int appBuild,
   }) : _client = sdk.VooSuSdk(
@@ -35,14 +38,17 @@ class VooSuSdkGateway {
       _autoReconnect = false;
       _reconnectTimer?.cancel();
       unawaited(_tokens.clear());
+      unawaited(_e2e.clearTopics());
+      _e2eReady = false;
       onUnauthorized?.call();
     });
   }
 
   final SecureTokenStorage _tokens;
+  final E2eKeyStore _e2e;
   final sdk.VooSuSdk _client;
-  final BehaviorSubject<ConnectionStatus> _status =
-      BehaviorSubject<ConnectionStatus>.seeded(ConnectionStatus.disconnected);
+  bool _e2eReady = false;
+  final BehaviorSubject<ConnectionStatus> _status = BehaviorSubject<ConnectionStatus>.seeded(ConnectionStatus.disconnected);
 
   StreamSubscription<void>? _unauthorizedSub;
   Timer? _reconnectTimer;
@@ -121,12 +127,66 @@ class VooSuSdkGateway {
     } catch (_) {
       _client.clearLocalState();
     } finally {
+      _e2eReady = false;
+      unawaited(_e2e.clearTopics());
       _status.add(ConnectionStatus.disconnected);
     }
   }
 
   void clearLocalState() {
+    _e2eReady = false;
     _client.clearLocalState();
+  }
+
+  Future<void> ensureE2eReady() async {
+    if (!_client.isAuthorized) {
+      return;
+    }
+    if (_e2eReady) {
+      try {
+        await _client.publishE2eIdentity();
+      } catch (_) {}
+      return;
+    }
+    final stored = await _e2e.readIdentity();
+    List<int>? seed;
+    if (stored != null) {
+      try {
+        seed = base64Decode(stored.seedB64);
+      } catch (_) {}
+    }
+    final material = await _client.ensureE2eIdentity(
+      deviceId: stored?.deviceId,
+      seed: seed,
+    );
+    if (stored == null) {
+      await _e2e.saveIdentity(
+        deviceId: material.deviceId,
+        seedB64: base64Encode(material.seed),
+      );
+    }
+    _client.onE2eTopicKey = (sdk.E2eTopicRecord record) {
+      unawaited(
+        _e2e.saveTopic(
+          topic: record.topic,
+          keyB64: base64Encode(record.key),
+          epoch: record.epoch,
+          members: record.members,
+        ),
+      );
+    };
+    for (final topic in await _e2e.readTopics()) {
+      try {
+        _client.restoreTopicE2eKey(
+          topic.topic,
+          base64Decode(topic.keyB64),
+          epoch: topic.epoch,
+          members: topic.members,
+        );
+      } catch (_) {}
+    }
+    await _client.publishE2eIdentity();
+    _e2eReady = true;
   }
 
   void resumeSessionInBackground() {
@@ -179,6 +239,7 @@ class VooSuSdkGateway {
     final ctrl = await _client.authenticateWithToken(token);
     final code = ctrl.code ?? 500;
     if (code >= 200 && code < 300) {
+      await ensureE2eReady();
       return;
     }
 
@@ -200,7 +261,13 @@ class VooSuSdkGateway {
   }
 
   Future<sdk.CtrlMessage> checkAuthenticationCode(String email, String code) {
-    return _guardUpdate(() => _client.checkAuthenticationCode(email, code));
+    return _guardUpdate(() async {
+      final ctrl = await _client.checkAuthenticationCode(email, code);
+      if ((ctrl.code ?? 500) < 300) {
+        await ensureE2eReady();
+      }
+      return ctrl;
+    });
   }
 
   Future<sdk.CtrlMessage> changeEmailRequest(String newEmail) {
@@ -212,7 +279,13 @@ class VooSuSdkGateway {
   }
 
   Future<sdk.CtrlMessage> checkAuthenticationToken(String token) {
-    return _guardUpdate(() => _client.checkAuthenticationToken(token));
+    return _guardUpdate(() async {
+      final ctrl = await _client.checkAuthenticationToken(token);
+      if ((ctrl.code ?? 500) < 300) {
+        await ensureE2eReady();
+      }
+      return ctrl;
+    });
   }
 
   Future<T> _guardUpdate<T>(Future<T> Function() run) async {

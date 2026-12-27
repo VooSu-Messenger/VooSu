@@ -55,7 +55,7 @@ class SplashCubit extends Cubit<SplashState> {
         if (isClosed) {
           return;
         }
-        
+
         await _retryLater();
         return;
       }

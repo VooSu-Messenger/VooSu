@@ -19,7 +19,11 @@ class UpdateBanner extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
             child: Row(
               children: [
-                const Icon(Icons.info_outline, size: 18, color: AppColors.accent),
+                const Icon(
+                  Icons.info_outline,
+                  size: 18,
+                  color: AppColors.accent,
+                ),
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(

@@ -7,6 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:voosu/core/auth/session_expired_guard.dart';
 import 'package:voosu/core/config/app_config.dart';
 import 'package:voosu/core/update/client_update_gate.dart';
+import 'package:voosu/data/data_sources/local/e2e_key_store.dart';
 import 'package:voosu/data/data_sources/local/secure_token_storage.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
 import 'package:voosu/data/local/avatar_cache.dart';
@@ -89,6 +90,9 @@ Future<void> setupServiceLocator(AppConfig config) async {
         prefs: prefs,
       ),
     )
+    ..registerSingleton<E2eKeyStore>(
+      E2eKeyStore(secureStorage: getIt<FlutterSecureStorage>(), prefs: prefs),
+    )
     ..registerSingleton<LocalMessageDatabase>(db)
     ..registerSingleton<ClientUpdateGate>(ClientUpdateGate(prefs))
     ..registerSingleton<DraftStore>(DraftStore(prefs))
@@ -99,6 +103,7 @@ Future<void> setupServiceLocator(AppConfig config) async {
       () => VooSuSdkGateway(
         getIt<AppConfig>(),
         getIt<SecureTokenStorage>(),
+        getIt<E2eKeyStore>(),
         appVersion: appVersion,
         appBuild: appBuild,
       ),

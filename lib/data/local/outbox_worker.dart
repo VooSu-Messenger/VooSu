@@ -131,11 +131,16 @@ class OutboxWorker {
   }
 
   Future<sdk.Chat> _ensureOpen(String topicId) async {
+    await _sdk.ensureE2eReady();
     final topic = _sdk.client.getChat(topicId);
     if (!topic.isOpen) {
       final ctrl = await topic.open(topic.startMetaQuery().build(), null);
       ensureCtrlSuccess(ctrl.code);
     }
+    final resolved = topic.name ?? topicId;
+    try {
+      await _sdk.client.prepareTopicE2e(resolved);
+    } catch (_) {}
 
     return topic;
   }

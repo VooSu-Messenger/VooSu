@@ -39,10 +39,8 @@ class UpdateRequiredScreen extends StatelessWidget {
                 Text(
                   'Эта версия больше не поддерживается. Установите обновление, чтобы продолжить.',
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: AppColors.textSecondary,
-                    height: 1.4,
-                  ),
+                  style: Theme.of(context).textTheme.bodyLarge
+                      ?.copyWith(color: AppColors.textSecondary, height: 1.4),
                 ),
                 const Spacer(),
               ],
