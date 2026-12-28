@@ -20,6 +20,7 @@ import 'package:voosu/presentation/widgets/chat/connection_banner.dart';
 import 'package:voosu/presentation/widgets/chat/date_separator.dart';
 import 'package:voosu/presentation/widgets/chat/chat_info_modal.dart';
 import 'package:voosu/presentation/widgets/chat/chat_search_sheet.dart';
+import 'package:voosu/presentation/widgets/chat/forward_chat_picker_sheet.dart';
 import 'package:voosu/presentation/widgets/chat/message_actions_sheet.dart';
 import 'package:voosu/presentation/widgets/message_composer.dart';
 import 'package:voosu/presentation/widgets/skeleton.dart';
@@ -246,7 +247,27 @@ class _ChatScreenState extends State<ChatScreen> {
     return oneLine.length <= max ? oneLine : '${oneLine.substring(0, max)}...';
   }
 
+  Future<void> _forwardMessage(BuildContext context, ChatMessage msg) async {
+    final cubit = context.read<ChatCubit>();
+    final dests = await showForwardChatPickerSheet(
+      context: context,
+      chats: cubit.watchChats(),
+    );
+    if (dests == null || dests.isEmpty || !context.mounted) {
+      return;
+    }
+    await cubit.forwardMessage(msg.seq, dests);
+    if (!context.mounted) {
+      return;
+    }
+    if (cubit.state.error == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.forwarded)));
+    }
+  }
+
   Widget _messageBody(ChatMessage msg, List<ChatMessage> all) {
+    final l10n = context.l10n;
     final replySeq = msg.replyToSeq;
     ChatMessage? replied;
     if (replySeq != null) {
@@ -262,6 +283,20 @@ class _ChatScreenState extends State<ChatScreen> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (msg.isForward)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              l10n.forwardedFrom(msg.forwardName ?? msg.forwardFrom ?? ''),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.accent.withValues(alpha: 0.9),
+              ),
+            ),
+          ),
         if (replySeq != null)
           Container(
             margin: const EdgeInsets.only(bottom: 6),
@@ -504,6 +539,11 @@ class _ChatScreenState extends State<ChatScreen> {
                                                       .setReply(msg);
                                                   _focusNode.requestFocus();
                                                 },
+                                                onForward: () =>
+                                                    _forwardMessage(
+                                                      context,
+                                                      msg,
+                                                    ),
                                               ),
                                           child: Container(
                                             constraints: BoxConstraints(

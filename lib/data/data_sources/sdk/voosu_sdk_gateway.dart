@@ -16,16 +16,16 @@ class VooSuSdkGateway {
     required String appVersion,
     required int appBuild,
   }) : _client = sdk.VooSuSdk(
-        'VooSU',
-        sdk.ConnectionOptions(
-          config.host,
-          config.apiKey,
-          secure: config.secure,
-        ),
-        false,
-        appVersion: appVersion,
-        appBuild: appBuild,
-      ) {
+         'VooSU',
+         sdk.ConnectionOptions(
+           config.host,
+           config.apiKey,
+           secure: config.secure,
+         ),
+         false,
+         appVersion: appVersion,
+         appBuild: appBuild,
+       ) {
     _client.onConnected.listen((_) {
       _status.add(ConnectionStatus.connected);
       _reconnectAttempt = 0;
@@ -48,7 +48,8 @@ class VooSuSdkGateway {
   final E2eKeyStore _e2e;
   final sdk.VooSuSdk _client;
   bool _e2eReady = false;
-  final BehaviorSubject<ConnectionStatus> _status = BehaviorSubject<ConnectionStatus>.seeded(ConnectionStatus.disconnected);
+  final BehaviorSubject<ConnectionStatus> _status =
+      BehaviorSubject<ConnectionStatus>.seeded(ConnectionStatus.disconnected);
 
   StreamSubscription<void>? _unauthorizedSub;
   Timer? _reconnectTimer;

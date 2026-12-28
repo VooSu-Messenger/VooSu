@@ -603,6 +603,36 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Сделать фото'**
   String get takePhoto;
+
+  /// No description provided for @forwardMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переслать'**
+  String get forwardMessage;
+
+  /// No description provided for @forwardedFrom.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переслано от {name}'**
+  String forwardedFrom(String name);
+
+  /// No description provided for @forwardSend.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переслать'**
+  String get forwardSend;
+
+  /// No description provided for @forwarded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переслано'**
+  String get forwarded;
+
+  /// No description provided for @noChatsToForward.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет чатов для пересылки'**
+  String get noChatsToForward;
 }
 
 class _AppLocalizationsDelegate

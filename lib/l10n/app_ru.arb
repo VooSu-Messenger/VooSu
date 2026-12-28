@@ -119,5 +119,17 @@
   "photoRemoved": "Фото удалено",
   "photoUploadFailed": "Не удалось загрузить фото",
   "choosePhoto": "Выбрать фото",
-  "takePhoto": "Сделать фото"
+  "takePhoto": "Сделать фото",
+  "forwardMessage": "Переслать",
+  "forwardedFrom": "Переслано от {name}",
+  "@forwardedFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "forwardSend": "Переслать",
+  "forwarded": "Переслано",
+  "noChatsToForward": "Нет чатов для пересылки"
 }

@@ -52,6 +52,12 @@ abstract class ChatRepository {
     Map<String, dynamic>? head,
   });
 
+  Future<void> forwardMessage(
+    String fromTopicId,
+    int seq,
+    List<String> toTopicIds,
+  );
+
   Future<void> sendAttachment(
     String topicId, {
     required Uint8List bytes,

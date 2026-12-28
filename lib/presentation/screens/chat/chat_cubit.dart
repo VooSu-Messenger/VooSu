@@ -8,6 +8,7 @@ import 'package:voosu/domain/entities/connection_status.dart';
 import 'package:voosu/domain/entities/chat.dart';
 import 'package:voosu/domain/entities/search_hit.dart';
 import 'package:voosu/domain/usecases/chat/delete_message.dart';
+import 'package:voosu/domain/usecases/chat/forward_message.dart';
 import 'package:voosu/domain/usecases/chat/leave_chat.dart';
 import 'package:voosu/domain/usecases/chat/load_earlier_messages.dart';
 import 'package:voosu/domain/usecases/chat/observe_messages.dart';
@@ -132,6 +133,7 @@ class ChatCubit extends Cubit<ChatState> {
     this._searchMessages,
     this._observePeerLastSeen,
     this._sendAttachment,
+    this._forwardMessage,
   ) : super(const ChatState());
 
   final String _topicId;
@@ -150,6 +152,7 @@ class ChatCubit extends Cubit<ChatState> {
   final SearchMessages _searchMessages;
   final ObservePeerLastSeen _observePeerLastSeen;
   final SendAttachment _sendAttachment;
+  final ForwardMessage _forwardMessage;
   final ImagePicker _picker = ImagePicker();
 
   StreamSubscription<List<ChatMessage>>? _sub;
@@ -169,6 +172,8 @@ class ChatCubit extends Cubit<ChatState> {
   String get topicId => _topicId;
   bool get isGroup => _topicId.startsWith('grp');
   DraftStore get drafts => _drafts;
+
+  Stream<List<Chat>> watchChats() => _observeChatList();
 
   String? initialDraft() => _drafts.get(_topicId);
 
@@ -408,6 +413,21 @@ class ChatCubit extends Cubit<ChatState> {
       await _deleteMessage(_topicId, seq);
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
+    }
+  }
+
+  Future<void> forwardMessage(int seq, List<String> toTopicIds) async {
+    if (seq <= 0 || toTopicIds.isEmpty || state.sending) {
+      return;
+    }
+    emit(state.copyWith(sending: true, clearError: true));
+    try {
+      await _forwardMessage(_topicId, seq, toTopicIds);
+      if (!isClosed) emit(state.copyWith(sending: false));
+    } catch (e) {
+      if (!isClosed) {
+        emit(state.copyWith(sending: false, error: _message(e)));
+      }
     }
   }
 

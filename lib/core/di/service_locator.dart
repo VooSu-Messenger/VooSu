@@ -37,6 +37,7 @@ import 'package:voosu/domain/usecases/chat/clear_group_photo.dart';
 import 'package:voosu/domain/usecases/chat/delete_group.dart';
 import 'package:voosu/domain/usecases/chat/delete_local_dialog.dart';
 import 'package:voosu/domain/usecases/chat/delete_message.dart';
+import 'package:voosu/domain/usecases/chat/forward_message.dart';
 import 'package:voosu/domain/usecases/chat/get_group_photo.dart';
 import 'package:voosu/domain/usecases/chat/invite_to_group.dart';
 import 'package:voosu/domain/usecases/chat/kick_group_member.dart';
@@ -199,6 +200,7 @@ Future<void> setupServiceLocator(AppConfig config) async {
     ..registerFactory(() => SendMessage(getIt()))
     ..registerFactory(() => SendTyping(getIt()))
     ..registerFactory(() => DeleteMessage(getIt()))
+    ..registerFactory(() => ForwardMessage(getIt()))
     ..registerFactory(() => SearchContacts(getIt()))
     ..registerFactory(() => SearchMessages(getIt()))
     ..registerFactory(() => GetProfile(getIt()))
@@ -225,6 +227,7 @@ Future<void> setupServiceLocator(AppConfig config) async {
     ..registerFactoryParam<ChatCubit, String, void>(
       (topicId, _) => ChatCubit(
         topicId,
+        getIt(),
         getIt(),
         getIt(),
         getIt(),

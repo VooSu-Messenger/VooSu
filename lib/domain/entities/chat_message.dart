@@ -28,6 +28,8 @@ class ChatMessage {
 
   static const headEditKey = 'edit';
 
+  static const headForwardKey = 'forward';
+
   static int? _seqFromHead(Map<String, dynamic>? head, String key) {
     final raw = head?[key];
     if (raw is int) return raw > 0 ? raw : null;
@@ -38,9 +40,29 @@ class ChatMessage {
     return parsed != null && parsed > 0 ? parsed : null;
   }
 
+  static Map<String, dynamic>? _forwardMap(Map<String, dynamic>? head) {
+    final raw = head?[headForwardKey];
+    if (raw is Map) {
+      return Map<String, dynamic>.from(raw);
+    }
+    return null;
+  }
+
   int? get replyToSeq => _seqFromHead(head, headReplyKey);
 
   int? get editsSeq => _seqFromHead(head, headEditKey);
 
   bool get isEdit => editsSeq != null;
+
+  String? get forwardFrom {
+    final from = _forwardMap(head)?['from']?.toString().trim() ?? '';
+    return from.isEmpty ? null : from;
+  }
+
+  String? get forwardName {
+    final name = _forwardMap(head)?['name']?.toString().trim() ?? '';
+    return name.isEmpty ? null : name;
+  }
+
+  bool get isForward => forwardFrom != null;
 }

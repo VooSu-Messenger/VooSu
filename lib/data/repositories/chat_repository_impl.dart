@@ -793,8 +793,88 @@ class ChatRepositoryImpl implements ChatRepository {
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
-    final headJson = _encodeHead(head);
+    await _queueOutgoing(
+      topicId: topicId,
+      payload: {'text': trimmed},
+      preview: trimmed,
+      head: head,
+    );
+  }
 
+  @override
+  Future<void> forwardMessage(
+    String fromTopicId,
+    int seq,
+    List<String> toTopicIds,
+  ) async {
+    if (seq <= 0 || seq >= kLocalSeqId) {
+      throw StateError('Сообщение нельзя переслать');
+    }
+    final dests = <String>[];
+    final seen = <String>{};
+    for (final id in toTopicIds) {
+      final topicId = id.trim();
+      if (topicId.isEmpty || !seen.add(topicId)) continue;
+      dests.add(topicId);
+    }
+    if (dests.isEmpty) return;
+
+    var sourceTopic = fromTopicId;
+    if (_sdk.isConnected) {
+      try {
+        sourceTopic = await _resolveTopicId(fromTopicId);
+      } catch (_) {
+        sourceTopic = fromTopicId;
+      }
+    }
+
+    final row =
+        await _db.messageByTopicSeq(sourceTopic, seq) ??
+        (sourceTopic == fromTopicId
+            ? null
+            : await _db.messageByTopicSeq(fromTopicId, seq));
+    if (row == null) {
+      throw StateError('Сообщение не найдено');
+    }
+
+    final payload = _forwardPayload(row);
+    final preview = _messageText(payload);
+    final contentJson = MessageAttachment.fromContent(payload) != null
+        ? jsonEncode(payload)
+        : '';
+    final head = await _forwardHead(row, sourceTopic);
+
+    Object? lastError;
+    var sent = 0;
+    for (final dest in dests) {
+      try {
+        await _queueOutgoing(
+          topicId: dest,
+          payload: payload,
+          preview: preview,
+          head: head,
+          contentJson: contentJson,
+        );
+        sent += 1;
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    if (sent == 0) {
+      throw lastError ?? StateError('Не удалось переслать');
+    }
+    if (lastError != null && sent < dests.length) {
+      throw StateError('Переслано не во все чаты');
+    }
+  }
+
+  Future<void> _queueOutgoing({
+    required String topicId,
+    required Map<String, dynamic> payload,
+    required String preview,
+    Map<String, dynamic>? head,
+    String contentJson = '',
+  }) async {
     var canonical = topicId;
     if (_sdk.isConnected) {
       try {
@@ -808,23 +888,23 @@ class ChatRepositoryImpl implements ChatRepository {
     final localSeq = await _db.nextLocalSeq(canonical);
     final now = DateTime.now();
     final fromUserId = _sdk.userId ?? '';
-    final payload = {'text': trimmed};
     final payloadJson = jsonEncode(payload);
 
     await _db.insertQueuedMessage(
       clientId: clientId,
       topicId: canonical,
       seq: localSeq,
-      text: trimmed,
+      text: preview,
       fromUserId: fromUserId,
       sentAt: now,
       payloadJson: payloadJson,
-      headJson: headJson,
+      headJson: _encodeHead(head),
+      contentJson: contentJson,
     );
 
     await _db.updateDialogPreview(
       topicId: canonical,
-      preview: trimmed,
+      preview: preview,
       isMine: true,
       seq: localSeq,
       touched: now,
@@ -833,6 +913,77 @@ class ChatRepositoryImpl implements ChatRepository {
     if (_sdk.isConnected) {
       await _outbox.flushTopic(canonical);
     }
+  }
+
+  Map<String, dynamic> _forwardPayload(MessageRow row) {
+    if (row.contentJson.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(row.contentJson);
+        if (decoded is Map) {
+          return Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+    }
+    final text = row.body.trim();
+    if (text.isEmpty) {
+      throw StateError('Пустое сообщение нельзя переслать');
+    }
+    return {'text': text};
+  }
+
+  Future<Map<String, dynamic>> _forwardHead(
+    MessageRow row,
+    String sourceTopic,
+  ) async {
+    final existing = _decodeHead(row.headJson);
+    final source = ChatMessage(
+      seq: row.seq,
+      text: row.body,
+      fromUserId: row.fromUserId,
+      isMine: row.isMine,
+      head: existing,
+    );
+    var from = source.forwardFrom ?? row.fromUserId.trim();
+    if (from.isEmpty) from = row.fromUserId;
+    var name = source.forwardName ?? '';
+    if (name.isEmpty) {
+      name = await _displayNameForUser(from, sourceTopic);
+    }
+    if (name.length > 128) {
+      name = name.substring(0, 128);
+    }
+    return {
+      ChatMessage.headForwardKey: {
+        'from': from,
+        if (name.isNotEmpty && name != from) 'name': name,
+      },
+    };
+  }
+
+  Future<String> _displayNameForUser(String userId, String sourceTopic) async {
+    if (userId.isEmpty) return '';
+    if (userId == (_sdk.userId ?? '')) {
+      final own = titleFromPublic(_me?.public);
+      if (own.isNotEmpty) return own;
+    }
+    if (sourceTopic.startsWith('grp')) {
+      if (_sdk.isConnected) {
+        try {
+          final members = await listGroupMembers(sourceTopic);
+          for (final member in members) {
+            if (member.userId == userId) {
+              final title = member.title.trim();
+              if (title.isNotEmpty) return title;
+            }
+          }
+        } catch (_) {}
+      }
+    } else if (userId != (_sdk.userId ?? '')) {
+      final dialog = await _db.dialogById(sourceTopic);
+      final title = dialog?.title.trim() ?? '';
+      if (title.isNotEmpty) return title;
+    }
+    return userId;
   }
 
   @override

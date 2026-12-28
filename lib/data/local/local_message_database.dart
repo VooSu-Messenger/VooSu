@@ -165,6 +165,12 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
         .get();
   }
 
+  Future<MessageRow?> messageByTopicSeq(String topicId, int seq) {
+    return (select(messageRows)
+          ..where((m) => m.topicId.equals(topicId) & m.seq.equals(seq)))
+        .getSingleOrNull();
+  }
+
   Future<int> maxServerSeq(String topicId) async {
     final row =
         await (select(messageRows)
@@ -458,6 +464,7 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
     required DateTime sentAt,
     required String payloadJson,
     String headJson = '',
+    String contentJson = '',
   }) async {
     await transaction(() async {
       await into(messageRows).insert(
@@ -471,6 +478,7 @@ class LocalMessageDatabase extends _$LocalMessageDatabase {
           sentAt: Value(sentAt),
           status: 'queued',
           headJson: Value(headJson),
+          contentJson: Value(contentJson),
         ),
       );
       await into(outboxRows).insert(

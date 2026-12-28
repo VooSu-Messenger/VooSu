@@ -285,4 +285,21 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get takePhoto => 'Сделать фото';
+
+  @override
+  String get forwardMessage => 'Переслать';
+
+  @override
+  String forwardedFrom(String name) {
+    return 'Переслано от $name';
+  }
+
+  @override
+  String get forwardSend => 'Переслать';
+
+  @override
+  String get forwarded => 'Переслано';
+
+  @override
+  String get noChatsToForward => 'Нет чатов для пересылки';
 }

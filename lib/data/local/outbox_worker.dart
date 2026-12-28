@@ -6,6 +6,7 @@ import 'package:voosu/core/errors/ctrl_messages.dart';
 import 'package:voosu/data/data_sources/sdk/voosu_sdk_gateway.dart';
 import 'package:voosu/data/local/local_message_database.dart';
 import 'package:voosu/domain/entities/connection_status.dart';
+import 'package:voosu/domain/entities/message_attachment.dart';
 import 'package:voosu_sdk/voosu_sdk.dart' as sdk;
 
 class OutboxWorker {
@@ -146,6 +147,10 @@ class OutboxWorker {
   }
 
   String _textFromPayload(dynamic payload) {
+    final attachment = MessageAttachment.fromContent(payload);
+    if (attachment != null) {
+      return attachment.previewLabel;
+    }
     if (payload is Map && payload['text'] != null) {
       return payload['text'].toString();
     }

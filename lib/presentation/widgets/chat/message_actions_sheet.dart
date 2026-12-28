@@ -10,10 +10,17 @@ Future<void> showMessageActionsSheet({
   required Future<void> Function() onDelete,
   VoidCallback? onReply,
   VoidCallback? onEdit,
+  VoidCallback? onForward,
 }) async {
   final l10n = context.l10n;
   final isServerMessage = message.seq > 0 && message.seq < kLocalSeqId;
   final canReply = onReply != null && isServerMessage;
+  final canForward =
+      onForward != null &&
+      isServerMessage &&
+      message.status != MessageDeliveryStatus.queued &&
+      message.status != MessageDeliveryStatus.sending &&
+      message.status != MessageDeliveryStatus.failed;
   final canEdit =
       onEdit != null &&
       message.isMine &&
@@ -29,7 +36,7 @@ Future<void> showMessageActionsSheet({
       message.status != MessageDeliveryStatus.sending &&
       message.status != MessageDeliveryStatus.failed;
 
-  if (!canDelete && !canReply && !canEdit) return;
+  if (!canDelete && !canReply && !canEdit && !canForward) return;
 
   await showModalBottomSheet<void>(
     context: context,
@@ -46,6 +53,15 @@ Future<void> showMessageActionsSheet({
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   onReply();
+                },
+              ),
+            if (canForward)
+              ListTile(
+                leading: const Icon(Icons.forward_rounded),
+                title: Text(l10n.forwardMessage),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  onForward();
                 },
               ),
             if (canEdit)
